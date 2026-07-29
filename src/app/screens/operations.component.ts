@@ -365,6 +365,8 @@ export class PersonalCapacityDashboardComponent {
     <app-card class="p-5" style="display:block"><h3 class="font-extrabold text-lg">Comportamiento por mes</h3><div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th *ngFor="let h of monthHeaders" class="p-3 text-left">{{ h }}</th></tr></thead><tbody><tr *ngFor="let x of vm().tableRows" class="border-t"><td class="p-3 font-bold">{{ x.label }}</td><td class="p-3">{{ x.events }}</td><td class="p-3">{{ x.scheduled.toFixed(1) }} h</td><td class="p-3">{{ x.executed.toFixed(1) }} h</td><td class="p-3"><app-chip [tone]="x.tone">{{ x.cmp }}%</app-chip></td><td class="p-3">{{ x.invited }}</td><td class="p-3">{{ x.attendees }}</td><td class="p-3">{{ x.att }}%</td></tr></tbody></table></div></app-card>`,
 })
 export class PromoterCapacityDashboardComponent {
+  readonly inputStyle = inputStyle
+  eventFilter = signal('todos')
   help = signal(false)
   closeHelp = () => this.help.set(false)
   grid = [20, 40, 60, 80]
@@ -376,7 +378,8 @@ export class PromoterCapacityDashboardComponent {
     const user = USERS[s.session.userId]
     const area = user?.area || 'For+ / Formación'
     const goal = PROMOTER_ANNUAL_GOALS[area] || PROMOTER_ANNUAL_GOALS['For+ / Formación']
-    const ownEvents = s.events.filter((e: any) => e.area === area || e.createdBy === s.session.userId)
+    const availableEvents = s.events.filter((e: any) => e.area === area || e.createdBy === s.session.userId)
+    const ownEvents = availableEvents.filter((e: any) => this.eventFilter() === 'todos' || e.id === this.eventFilter())
     const currentMonth = PERIOD_MONTH[s.session.periodo.split(' ')[0]] || '08'
     const rows = MONTH_META.map(([month, label]) => {
       const events = ownEvents.filter((e: any) => e.fecha?.slice(5, 7) === month)
@@ -408,6 +411,7 @@ export class PromoterCapacityDashboardComponent {
       area, user, goal, status, goalPct, goalPctClamped: Math.min(100, goalPct),
       goalNote: scheduled < goal ? `Faltan ${(goal - scheduled).toFixed(1)} h por programar para alcanzar la meta.` : 'La meta anual ya está cubierta.',
       pPoints, ePoints, labels, current, currentAtt: pct(current.attendees, current.invited), kpis, tableRows,
+      availableEvents,
       sub: `Seguimiento a la planeación y ejecución de ${area}: horas programadas, cumplimiento, cobertura y asistencia.`,
     }
   })

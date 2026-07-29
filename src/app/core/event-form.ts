@@ -280,9 +280,9 @@ export interface EventModel {
 
 export const STEPS: { n: number; label: string; short: string }[] = [
   { n: 1, label: "Información del evento", short: "Evento" },
-  { n: 2, label: "Público y modalidad", short: "Público" },
-  { n: 3, label: "Programación", short: "Programación" },
-  { n: 4, label: "Cupos, inscripción y apoyo", short: "Cupos y apoyo" },
+  { n: 2, label: "Cupos, inscripción y apoyo", short: "Cupos y apoyo" },
+  { n: 3, label: "Público y modalidad", short: "Público" },
+  { n: 4, label: "Programación", short: "Programación" },
   { n: 5, label: "Revisión", short: "Revisión" },
 ]
 
@@ -578,10 +578,15 @@ export function validateStep(step: number, m: EventModel): Errors {
     if (!(m.descripcion || "").trim()) e.descripcion = "Describe de qué se trata y qué temas impacta"
   }
   if (step === 2) {
+    if (m.requiereCupos && !m.cuposTotales) e.cuposTotales = "Indica la cantidad de cupos"
+    if (!m.requiereInscripcion && m.requiereAprobacionInvitados && !(m.correoAprobadorInvitados || "").includes("@")) e.correoAprobadorInvitados = "Ingresa un correo válido"
+    if (!m.requiereInscripcion && m.requiereAprobacionInvitados && !(m.personasAprobacionCorreos || []).length) e.personasAprobacionCorreos = "Selecciona al menos una persona"
+  }
+  if (step === 3) {
     if (!m.modalidad) e.modalidad = "Selecciona la modalidad"
     if (!m.scopes.length) e.scopes = "Selecciona el público"
   }
-  if (step === 3) {
+  if (step === 4) {
     if (!m.sesiones.length) e.sesiones = "Agrega la programación"
     m.sesiones.forEach((s, i) => {
       if (!s.fecha) e[`s_${i}_fecha`] = "Fecha requerida"
@@ -589,12 +594,6 @@ export function validateStep(step: number, m: EventModel): Errors {
     })
     if (detectConflicts(m).length && !m.crossAccepted) e.cross = "Revisa el cruce o confirma que continuarás"
     if (detectConflicts(m).length && m.crossAccepted && !(m.crossJustification || "").trim()) e.crossJustification = "Justifica el cruce"
-  }
-  if (step === 4) {
-    if (m.requiereCupos && !m.cuposTotales) e.cuposTotales = "Indica la cantidad de cupos"
-    if (!m.lugarPlataforma) e.lugarPlataforma = "Selecciona el lugar o plataforma"
-    if (!m.requiereInscripcion && m.requiereAprobacionInvitados && !(m.correoAprobadorInvitados || "").includes("@")) e.correoAprobadorInvitados = "Ingresa un correo válido"
-    if (!m.requiereInscripcion && m.requiereAprobacionInvitados && !(m.personasAprobacionCorreos || []).length) e.personasAprobacionCorreos = "Selecciona al menos una persona"
   }
   return e
 }
