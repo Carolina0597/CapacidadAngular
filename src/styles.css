@@ -1,0 +1,87 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ============================================================================
+ * GCO — Gestión de Capacidad Organizacional · Sistecrédito / For+
+ * Design tokens y utilidades del lenguaje visual enterprise premium.
+ * (Portado 1:1 desde el proyecto original.)
+ * ========================================================================== */
+:root {
+  color-scheme: light;
+  --gco-navy: #0d2340;
+  --gco-navy-2: #0b1e38;
+  --gco-navy-line: #1a3358;
+  --gco-navy-text: #c3ccdb;
+  --gco-navy-muted: #7286a3;
+  --gco-green: #2fa24c;
+  --gco-green-dark: #1f8b3e;
+  --gco-green-soft: #e7f5eb;
+  --gco-blue: #2b7fe0;
+  --gco-blue-soft: #e9f2fc;
+  --gco-purple: #5b2aa5;
+  --gco-purple-soft: #eee8fa;
+  --gco-amber: #dfa400;
+  --gco-amber-soft: #fbf1d6;
+  --gco-orange: #ee8a24;
+  --gco-orange-soft: #fceedf;
+  --gco-red: #e0483e;
+  --gco-red-soft: #fbeae8;
+  --gco-bg: #f7f8fa;
+  --gco-surface: #ffffff;
+  --gco-surface-2: #f8fafc;
+  --gco-border: #eaedf1;
+  --gco-border-strong: #dbe0e7;
+  --gco-text: #142033;
+  --gco-text-2: #5a6b83;
+  --gco-text-3: #93a0b3;
+  --gco-r-sm: 8px;
+  --gco-r-md: 10px;
+  --gco-r-lg: 14px;
+  --gco-sh-1: 0 1px 2px rgba(16, 38, 71, 0.04);
+  --gco-sh-2: 0 4px 16px rgba(16, 38, 71, 0.06);
+  --gco-sh-pop: 0 16px 44px rgba(16, 38, 71, 0.16);
+}
+
+html {
+  background: #f4f6f9;
+}
+body {
+  margin: 0;
+  font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  color: var(--gco-text);
+}
+
+.gco {
+  color: var(--gco-text);
+  background: var(--gco-bg);
+  -webkit-font-smoothing: antialiased;
+}
+.gco button { cursor: pointer; }
+.gco .fx:focus-visible { outline: 2px solid var(--gco-blue); outline-offset: 2px; border-radius: 8px; }
+.gco .in {
+  width: 100%; font-size: 14px; color: var(--gco-text); background: var(--gco-surface);
+  border: 1px solid var(--gco-border-strong); border-radius: 8px; padding: 9px 12px; outline: none;
+}
+.gco .in::placeholder { color: var(--gco-text-3); }
+.gco .in:focus { border-color: var(--gco-green); box-shadow: 0 0 0 3px var(--gco-green-soft); }
+.gco .in.err { border-color: var(--gco-red); box-shadow: 0 0 0 3px var(--gco-red-soft); }
+.gco .sc::-webkit-scrollbar { width: 9px; }
+.gco .sc::-webkit-scrollbar-thumb { background: #cbd2dd; border-radius: 20px; border: 2px solid transparent; background-clip: content-box; }
+.gco .nsc::-webkit-scrollbar { width: 6px; }
+.gco .nsc::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 20px; }
+@keyframes gco-fade { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes gco-pop { from { opacity: 0; transform: scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes gco-spin { to { transform: rotate(360deg); } }
+.gco .fade { animation: gco-fade 0.28s ease both; }
+.gco .pop { animation: gco-pop 0.18s ease both; }
+.gco .spin { animation: gco-spin 1s linear infinite; }
+.animate-spin { animation: gco-spin 1s linear infinite; }
+.animate-pulse { animation: gco-pulse 1.6s cubic-bezier(0.4,0,0.6,1) infinite; }
+@keyframes gco-pulse { 0%,100% { opacity: 1; } 50% { opacity: .5; } }
+@media (prefers-reduced-motion: reduce) { .gco .fade, .gco .pop, .gco .spin { animation: none; } }
+
+/* Utilidad de recorte de líneas usada por varias pantallas */
+.line-clamp-1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.line-clamp-2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
