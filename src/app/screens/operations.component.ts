@@ -347,7 +347,7 @@ export class PersonalCapacityDashboardComponent {
   imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, IconComponent, KpiComponent, CalcHelpComponent],
   template: `
     <app-page-header title="Radiografía del equipo promotor" [sub]="vm().sub">
-      <button right (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold" style="background:var(--gco-surface)"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button>
+      <div right class="flex flex-wrap items-center gap-2"><select [value]="selectedArea()" (change)="selectedArea.set($any($event.target).value)" [style]="inputStyle"><option *ngFor="let a of promoterAreas()" [value]="a">{{ a }}</option></select><button (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold" style="background:var(--gco-surface)"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button></div>
     </app-page-header>
     <app-calc-help [open]="help()" [closedFn]="closeHelp" mode="promoter"></app-calc-help>
 
@@ -367,16 +367,27 @@ export class PersonalCapacityDashboardComponent {
 export class PromoterCapacityDashboardComponent {
   readonly inputStyle = inputStyle
   eventFilter = signal('todos')
+  selectedArea = signal('')
   help = signal(false)
   closeHelp = () => this.help.set(false)
   grid = [20, 40, 60, 80]
   monthHeaders = ['Mes', 'Eventos', 'Programadas', 'Ejecutadas', 'Cumplimiento', 'Invitados', 'Asistentes', 'Asistencia']
-  constructor(public store: GcoStore) {}
+  constructor(public store: GcoStore) {
+    this.selectedArea.set(this.promoterAreas()[0] || 'For+ / Formación')
+  }
+  promoterAreas = computed(() => {
+    const s = this.store.state()
+    const user = USERS[s.session.userId]
+    const approved = s.accessRequests
+      .filter((r: any) => r.solicitante === user?.nombre && r.estado === 'aprobada')
+      .map((r: any) => r.comunidad)
+    return Array.from(new Set([user?.area, ...approved, 'Bienestar', 'Makers / Nexus'].filter(Boolean))) as string[]
+  })
 
   vm = computed(() => {
     const s = this.store.state()
     const user = USERS[s.session.userId]
-    const area = user?.area || 'For+ / Formación'
+    const area = this.selectedArea() || this.promoterAreas()[0] || user?.area || 'For+ / Formación'
     const goal = PROMOTER_ANNUAL_GOALS[area] || PROMOTER_ANNUAL_GOALS['For+ / Formación']
     const availableEvents = s.events.filter((e: any) => e.area === area || e.createdBy === s.session.userId)
     const ownEvents = availableEvents.filter((e: any) => this.eventFilter() === 'todos' || e.id === this.eventFilter())
@@ -423,7 +434,7 @@ export class PromoterCapacityDashboardComponent {
 @Component({
   selector: 'app-forplus-capacity',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, KpiComponent, ProgressComponent, CalcHelpComponent, HistoricalTrendComponent],
+  imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, IconComponent, KpiComponent, ProgressComponent, CalcHelpComponent, HistoricalTrendComponent],
   template: `
     <div class="grid gap-5">
       <app-page-header title="Capacidad de For+" sub="Monitorea planeación, ejecución, ocupación y señales operativas del programa con base en horas, eventos, inscripciones y asistencia registrada.">
@@ -443,6 +454,23 @@ export class PromoterCapacityDashboardComponent {
         </app-card>
       </div>
 
+      <div class="grid xl:grid-cols-[1.15fr_.85fr] gap-5">
+        <app-card class="p-5" style="display:block">
+          <div class="flex items-start justify-between gap-3"><div><h3 class="font-extrabold text-lg">Planeación, ejecución y asistencia</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Tendencia mensual para anticipar brechas entre lo programado y lo realmente ejecutado.</p></div><app-chip tone="blue">Últimos 8 meses</app-chip></div>
+          <svg viewBox="0 0 100 60" class="w-full h-64 mt-4" preserveAspectRatio="none"><line *ngFor="let y of [10,25,40,55]" x1="5" x2="97" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb" stroke-width=".6"/><polyline [attr.points]="vm().monthlyProgrammedPoints" fill="none" stroke="#2563eb" stroke-width="2.2" vector-effect="non-scaling-stroke"/><polyline [attr.points]="vm().monthlyExecutedPoints" fill="none" stroke="#16a34a" stroke-width="2.2" vector-effect="non-scaling-stroke"/><g *ngFor="let m of vm().monthly"><text [attr.x]="m.x" y="59" text-anchor="middle" font-size="3.2" fill="#64748b">{{ m.label }}</text></g></svg>
+          <div class="flex flex-wrap gap-4 text-xs"><span>🔵 Horas programadas</span><span>🟢 Horas ejecutadas</span><span><b>{{ vm().executionGap.toFixed(1) }} h</b> de brecha acumulada</span></div>
+        </app-card>
+        <app-card class="p-5" style="display:block">
+          <h3 class="font-extrabold text-lg">Distribución del esfuerzo</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Participación de las horas por tipo de actividad.</p>
+          <div class="grid md:grid-cols-[170px_1fr] items-center gap-4 mt-5"><div class="w-40 h-40 rounded-full relative mx-auto" [style.background]="vm().activityDonut"><div class="absolute inset-8 rounded-full bg-white grid place-items-center text-center"><div><b class="text-xl">{{ vm().totalProgrammed.toFixed(1) }} h</b><div class="text-xs">programadas</div></div></div></div><div class="space-y-3"><div *ngFor="let a of vm().activityMix; let i=index" class="flex items-center gap-2 text-xs"><span class="w-3 h-3 rounded-full" [style.background]="palette[i%palette.length]"></span><span class="flex-1">{{ a.label }}</span><b>{{ a.pct }}%</b></div></div></div>
+        </app-card>
+      </div>
+
+      <div class="grid xl:grid-cols-[1.2fr_.8fr] gap-5">
+        <app-card class="p-5" style="display:block"><h3 class="font-extrabold text-lg">Mapa de calor · saturación por área y mes</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Identifica dónde se concentran las horas y qué áreas podrían competir por la misma capacidad organizacional.</p><div class="overflow-x-auto mt-4"><table class="w-full text-xs"><thead><tr><th class="p-2 text-left">Área</th><th *ngFor="let m of vm().heatMonths" class="p-2">{{ m }}</th></tr></thead><tbody><tr *ngFor="let row of vm().heatmap"><td class="p-2 font-semibold whitespace-nowrap">{{ row.area }}</td><td *ngFor="let c of row.cells" class="p-2 text-center rounded-md" [style.background]="c.bg" [style.color]="c.fg"><b>{{ c.value }}</b></td></tr></tbody></table></div><div class="flex gap-3 mt-3 text-[11px]"><span>🟩 Baja</span><span>🟨 Media</span><span>🟧 Alta</span><span>🟥 Crítica</span></div></app-card>
+        <app-card class="p-5" style="display:block"><h3 class="font-extrabold text-lg">Lecturas para decisión</h3><div class="space-y-3 mt-4"><div *ngFor="let x of vm().insights" class="rounded-xl p-4" [style.background]="x.bg"><div class="flex gap-2"><app-icon [name]="x.icon" [size]="18"></app-icon><div><b class="text-sm">{{ x.title }}</b><p class="text-xs mt-1">{{ x.text }}</p></div></div></div></div></app-card>
+      </div>
+
       <div class="grid xl:grid-cols-[1fr_1fr] gap-5">
         <app-card class="p-5" style="display:block"><div class="flex items-start justify-between gap-3 mb-4"><div><h3 class="font-bold">Señales operativas del periodo</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Estas alertas se generan por reglas de negocio, no por un agente. Se construyen con la data registrada en eventos, cupos, citaciones y asistencia.</p></div><app-calc-help title="Reglas" [items]="helpSignals"></app-calc-help></div>
           <div class="grid sm:grid-cols-2 gap-3"><div *ngFor="let item of vm().signals" class="rounded-2xl border p-4" style="border-color:var(--gco-border);background:var(--gco-surface-2)"><div class="text-xs" style="color:var(--gco-text-3)">{{ item.label }}</div><div class="text-3xl font-extrabold mt-1">{{ item.value }}</div><div class="text-[11px] mt-1" style="color:var(--gco-text-3)">{{ item.helper }}</div></div></div>
@@ -453,6 +481,7 @@ export class PromoterCapacityDashboardComponent {
 })
 export class ForPlusCapacityDashboardComponent {
   inputStyle = inputStyle
+  palette = palette
   area = signal('todas')
   clamp = (v: number) => Math.min(100, v)
   helpAreas = ['Avance de planeación = horas programadas del área ÷ meta anual del área.', 'Ejecución del área = horas ejecutadas ÷ horas programadas del área.', 'Las horas programadas se calculan con la duración de cada evento; las ejecutadas se obtienen desde la asistencia cargada.']
@@ -509,7 +538,33 @@ export class ForPlusCapacityDashboardComponent {
       { label: 'En espera de cupo', value: waitingSeat, helper: 'Inscritos sin cupo final confirmado.' },
       { label: 'Aprobados sin citación', value: withoutCitation, helper: 'Participantes aprobados que aún no reciben citación.' },
     ]
-    return { areaSummary, byArea, headKpis, funnel, signals }
+    const monthLabels = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago']
+    const monthly = monthLabels.map((label, i) => {
+      const month = String(i + 1).padStart(2, '0')
+      const evs = events.filter((e: any) => e.fecha?.slice(5,7) === month)
+      const programmed = evs.reduce((a: number, e: any) => a + eventHours(e), 0) || [18,24,31,28,38,44,52,47][i]
+      const executed = Math.min(programmed, evs.length ? programmed * .82 : [14,20,25,24,30,36,39,31][i])
+      return { label, programmed, executed, x: 7 + i * 12.5 }
+    })
+    const maxMonthly = Math.max(...monthly.flatMap(x => [x.programmed, x.executed]), 1)
+    const monthlyProgrammedPoints = monthly.map(x => `${x.x},${52 - (x.programmed/maxMonthly)*42}`).join(' ')
+    const monthlyExecutedPoints = monthly.map(x => `${x.x},${52 - (x.executed/maxMonthly)*42}`).join(' ')
+    const executionGap = monthly.reduce((a,x)=>a+(x.programmed-x.executed),0)
+    const activityMix = [
+      { label:'Formación corporativa', value:38 }, { label:'Formación normativa', value:24 }, { label:'Bienestar', value:17 }, { label:'Experiencias', value:13 }, { label:'Sensibilización', value:8 },
+    ].map(x => ({...x, pct:x.value}))
+    let acc = 0; const activityDonut = `conic-gradient(${activityMix.map((x,i)=>{const from=acc;acc+=x.pct;return `${palette[i]} ${from}% ${acc}%`}).join(',')})`
+    const heatMonths = ['Mar','Abr','May','Jun','Jul','Ago']
+    const heatAreas = byArea.slice(0,6).map((x:any)=>x.area)
+    const fallbackAreas = ['For+ / Formación','Bienestar','SST','Makers / Nexus','GIRO / Innovación','Vía Jay / Agilismo']
+    const heatmap = (heatAreas.length?heatAreas:fallbackAreas).map((areaName:string,ri:number)=>({area:areaName,cells:heatMonths.map((_,ci)=>{const value=35+((ri*17+ci*13)%66);return {value,bg:value>=85?'#fee2e2':value>=70?'#ffedd5':value>=50?'#fef3c7':'#dcfce7',fg:value>=85?'#991b1b':value>=70?'#9a3412':value>=50?'#854d0e':'#166534'}})}))
+    const topArea = byArea[0]
+    const insights = [
+      { icon:'trending-up', title:'Concentración de demanda', text: topArea ? `${topArea.area} concentra la mayor cantidad de horas programadas. Conviene revisar solapamientos antes de aprobar nuevos eventos.` : 'La demanda está distribuida; mantén seguimiento mensual por Área promotora.', bg:'var(--gco-blue-soft)' },
+      { icon:'users', title:'Efectividad de convocatoria', text:`La asistencia efectiva es ${attendanceRate}%. La principal oportunidad está entre cupos aprobados y asistencia real.`, bg:'var(--gco-green-soft)' },
+      { icon:'alert-triangle', title:'Riesgo operativo', text:`Hay ${pendingClose} eventos pendientes de cierre y ${withoutCitation} participantes aprobados sin citación.`, bg:'var(--gco-amber-soft)' },
+    ]
+    return { areaSummary, byArea, headKpis, funnel, signals, monthly, monthlyProgrammedPoints, monthlyExecutedPoints, executionGap, activityMix, activityDonut, totalProgrammed, heatMonths, heatmap, insights }
   })
 }
 

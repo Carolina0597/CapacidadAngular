@@ -237,10 +237,10 @@ function EfPeopleSelectorRef() {
         </div>
       </div>
       <button *ngIf="multi()" type="button" (click)="addSession()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-green);color:var(--gco-green-dark)"><app-icon name="plus" [size]="14" /> Agregar sesión</button>
-      <div *ngIf="conflicts().length" class="rounded-xl p-3" style="background:var(--gco-amber-soft)">
-        <div class="flex gap-2 text-sm font-bold"><app-icon name="alert-triangle" [size]="16" /> Se detectaron {{ conflicts().length }} conflictos de agenda</div>
-        <p class="text-xs mt-1">Revisa los eventos ya agendados y la disponibilidad de las personas invitadas.</p>
-        <ul class="mt-2 text-xs space-y-1"><li *ngFor="let c of conflicts()">• {{ c.detalle }}</li></ul>
+      <div *ngIf="conflicts().length" class="rounded-xl p-4" style="background:var(--gco-red-soft);border:1px solid #fecaca">
+        <div class="flex gap-2 text-sm font-extrabold" style="color:var(--gco-red)"><app-icon name="alert-triangle" [size]="17" /> Se detectaron {{ conflicts().length }} cruces en la programación</div>
+        <p class="text-xs mt-1">Antes de continuar, revisa quién presenta el cruce, con cuál evento y si su participación es obligatoria o corresponde a una inscripción.</p>
+        <div class="mt-3 grid gap-2"><div *ngFor="let c of conflicts()" class="rounded-lg bg-white p-3 text-xs" style="border:1px solid #fecaca"><b>{{ c.sesion }}</b><div class="mt-1">{{ c.detalle }}</div></div></div>
         <ef-toggle [checked]="m.crossAccepted" (checkedChange)="patch.emit({ crossAccepted: $event })" label="Continuar de todas formas" />
         <ef-textarea *ngIf="m.crossAccepted" [value]="m.crossJustification" (valueChange)="patch.emit({ crossJustification: $event })" placeholder="Justifica por qué se mantiene el horario" />
       </div>

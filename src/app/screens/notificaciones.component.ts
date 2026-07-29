@@ -12,10 +12,18 @@ import { GcoStore, sel } from '../core/store'
   template: `
     <app-page-header [crumbs]="['Inicio','Comunicaciones']" title="Comunicaciones y notificaciones" sub="Gestiona mensajes operativos y campañas genéricas de For+."></app-page-header>
     <section *ngIf="role() === 'for_plus'" class="p-5 mb-5 rounded-2xl" style="background:var(--gco-surface);border:1px solid var(--gco-border)">
-      <div class="flex items-start gap-3"><span class="inline-flex items-center justify-center rounded-xl" style="width:42px;height:42px;background:var(--gco-blue-soft)"><app-icon name="megaphone" [size]="20"></app-icon></span><div class="flex-1"><h3 class="font-extrabold">Inscripciones abiertas del mes</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Plantilla genérica para enviar a todo Sistecrédito.</p></div></div>
-      <div class="grid sm:grid-cols-2 gap-3 mt-4"><div><label class="text-xs font-bold">Mes</label><select class="w-full mt-1 px-3 py-2 rounded-lg border" [value]="month()" (change)="month.set($any($event.target).value)"><option *ngFor="let m of months" [value]="m">{{ m }}</option></select></div><div><label class="text-xs font-bold">Enlace directo a la app</label><input class="w-full mt-1 px-3 py-2 rounded-lg border" [value]="appLink()" (input)="appLink.set($any($event.target).value)" /></div></div>
-      <div class="rounded-xl p-4 mt-4" style="background:var(--gco-surface-2)"><b>Asunto:</b> Inscripciones abiertas · Eventos For+ de {{ month() }}<p class="text-sm mt-2">Ya están abiertas las inscripciones para los eventos de For+ de {{ month() }}. Ingresa al calendario de la plataforma, consulta la programación y realiza tu inscripción.</p><a [href]="appLink()" class="inline-flex mt-3 px-4 py-2 rounded-lg text-white text-sm font-bold" style="background:var(--gco-green)">Ver calendario de eventos</a></div>
-      <div class="flex justify-end mt-4"><app-btn (clicked)="sendGeneric()">Enviar a todo Sistecrédito</app-btn></div><p *ngIf="sent()" class="text-sm font-bold mt-3" style="color:var(--gco-green-dark)">Notificación genérica preparada para envío.</p>
+      <div class="flex items-start gap-3"><span class="inline-flex items-center justify-center rounded-xl" style="width:42px;height:42px;background:var(--gco-blue-soft)"><app-icon name="megaphone" [size]="20"></app-icon></span><div class="flex-1"><h3 class="font-extrabold">Crear comunicación organizacional</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Simula el correo que For+ enviará por Microsoft 365. Define la pieza, el asunto y el público desde el Directorio Activo.</p></div></div>
+      <div class="grid lg:grid-cols-2 gap-5 mt-5">
+        <div class="space-y-4">
+          <div><label class="text-xs font-bold">Asunto del mensaje *</label><input class="w-full mt-1 px-3 py-2.5 rounded-lg border" [value]="subject()" (input)="subject.set($any($event.target).value)" placeholder="Ej. Inscripciones abiertas · Eventos For+ de agosto" /></div>
+          <div><label class="text-xs font-bold">Pieza gráfica *</label><label class="mt-1 flex items-center justify-center min-h-28 rounded-xl border-2 border-dashed cursor-pointer text-sm font-semibold" style="border-color:var(--gco-border-strong);background:var(--gco-surface-2)"><input type="file" accept="image/*" class="hidden" (change)="pickFile($event)" /><span>{{ fileName() || 'Adjuntar imagen o pieza gráfica' }}</span></label></div>
+          <div><label class="text-xs font-bold">Mensaje</label><textarea rows="4" class="w-full mt-1 px-3 py-2.5 rounded-lg border" [value]="message()" (input)="message.set($any($event.target).value)"></textarea></div>
+          <div><label class="text-xs font-bold">Enviar a *</label><select class="w-full mt-1 px-3 py-2.5 rounded-lg border bg-white" [value]="audience()" (change)="audience.set($any($event.target).value)"><option value="organizacion">Toda la organización</option><option value="roles">Roles o cargos</option><option value="departamentos">Departamentos</option><option value="personas">Personas específicas</option></select></div>
+          <div *ngIf="audience()!=='organizacion'"><label class="text-xs font-bold">Selecciona {{ audience()==='roles'?'roles o cargos':audience()==='departamentos'?'departamentos':'personas' }}</label><div class="flex flex-wrap gap-2 mt-2"><button *ngFor="let op of audienceOptions()" type="button" (click)="toggleRecipient(op)" class="px-3 py-2 rounded-lg text-xs font-semibold" style="border:1px solid var(--gco-border)" [style.background]="recipients().includes(op)?'var(--gco-green-soft)':'white'">{{ op }}</button></div></div>
+          <div class="flex justify-end"><app-btn icon="send" (clicked)="sendGeneric()">Preparar envío</app-btn></div><p *ngIf="sent()" class="text-sm font-bold" style="color:var(--gco-green-dark)">Comunicación preparada para {{ audienceLabel() }}.</p>
+        </div>
+        <div class="rounded-2xl p-4" style="background:var(--gco-surface-2)"><div class="text-[10px] uppercase font-bold" style="color:var(--gco-text-3)">Vista previa del correo</div><div class="mt-3 rounded-xl bg-white overflow-hidden" style="border:1px solid var(--gco-border)"><div class="h-36 flex items-center justify-center text-sm font-semibold" style="background:var(--gco-blue-soft)">{{ fileName() || 'Pieza gráfica del comunicado' }}</div><div class="p-4"><b>{{ subject() || 'Asunto del mensaje' }}</b><p class="text-sm mt-3 leading-6">{{ message() }}</p><a href="/calendario" class="inline-flex mt-4 px-4 py-2 rounded-lg text-white text-sm font-bold" style="background:var(--gco-green)">Ir al calendario de eventos</a><div class="text-[10px] mt-4" style="color:var(--gco-text-3)">Destinatarios: {{ audienceLabel() }}</div></div></div></div>
+      </div>
     </section>
     <div style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-1)">
       <div class="p-3">
@@ -37,12 +45,21 @@ import { GcoStore, sel } from '../core/store'
 })
 export class NotificacionesComponent {
   roleLabel = ROLE_LABEL
-  months = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre']
-  month = signal('Agosto')
-  appLink = signal('/calendario')
+  subject = signal('Inscripciones abiertas · Eventos For+ de agosto')
+  message = signal('Ya están abiertas las inscripciones para los eventos de For+ del mes. Ingresa al calendario de la plataforma, consulta la programación y realiza tu inscripción.')
+  fileName = signal('')
+  audience = signal<'organizacion'|'roles'|'departamentos'|'personas'>('organizacion')
+  recipients = signal<string[]>([])
   sent = signal(false)
+  roles = ['Analista', 'Especialista', 'Coordinador', 'Líder', 'Director']
+  departments = ['Tecnología', 'Operaciones', 'Riesgos', 'Gestión Humana', 'Comercial']
+  people = ['Daniel Marín', 'Laura Roldán', 'Sandra Roldán', 'Mario Franco', 'Juliana González']
   constructor(public store: GcoStore) {}
   role = computed(() => sel.role(this.store.state()))
   list = computed(() => sel.notifsFor(this.role())(this.store.state()))
-  sendGeneric() { this.sent.set(true); setTimeout(() => this.sent.set(false), 3000) }
+  audienceOptions() { return this.audience()==='roles' ? this.roles : this.audience()==='departamentos' ? this.departments : this.people }
+  toggleRecipient(v: string) { this.recipients.update((x) => x.includes(v) ? x.filter((i) => i !== v) : [...x, v]) }
+  audienceLabel() { if (this.audience()==='organizacion') return 'toda la organización'; return this.recipients().length ? this.recipients().join(', ') : 'sin destinatarios seleccionados' }
+  pickFile(ev: Event) { const f = (ev.target as HTMLInputElement).files?.[0]; this.fileName.set(f?.name || '') }
+  sendGeneric() { if (!this.subject().trim() || !this.fileName() || (this.audience()!=='organizacion' && !this.recipients().length)) return; this.sent.set(true); setTimeout(() => this.sent.set(false), 3000) }
 }

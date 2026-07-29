@@ -68,6 +68,7 @@ const MANAGEMENT_STATE_THEME: Record<string, Theme> = {
   devuelto: { bg: '#fff7d6', border: '#f2c94c', fg: '#9a6700' },
   rechazado: { bg: '#fde8ec', border: '#f1a5b2', fg: '#b4233f' },
   priorizado_otro_periodo: { bg: '#f3e8ff', border: '#c4a3e8', fg: '#7e22ce' },
+  reprogramado: { bg: '#f3e8ff', border: '#c4a3e8', fg: '#7e22ce' },
   aprobado: { bg: '#e8f7ec', border: '#9fd2aa', fg: '#247a35' },
   publicado: { bg: '#e8f7ec', border: '#9fd2aa', fg: '#247a35' },
   inscripciones_abiertas: { bg: '#e5f8f0', border: '#83d4b4', fg: '#087f5b' },
@@ -429,12 +430,18 @@ export class CalendarioComponent {
   legend = computed(() => {
     if (this.isManagement()) {
       return [
+        { label: 'Borrador', ...MANAGEMENT_STATE_THEME['borrador'] },
         { label: 'En revisión', ...MANAGEMENT_STATE_THEME['en_revision'] },
+        { label: 'Devuelto para ajustes', ...MANAGEMENT_STATE_THEME['devuelto'] },
+        { label: 'Aplazado', ...MANAGEMENT_STATE_THEME['reprogramado'] },
+        { label: 'Aprobado / publicado', ...MANAGEMENT_STATE_THEME['aprobado'] },
         { label: 'En inscripción', ...MANAGEMENT_STATE_THEME['inscripciones_abiertas'] },
+        { label: 'Inscripciones cerradas', ...MANAGEMENT_STATE_THEME['inscripciones_cerradas'] },
         { label: 'Pendiente de ejecución', ...MANAGEMENT_STATE_THEME['cupos_asignados'] },
         { label: 'Pendiente de cierre', ...MANAGEMENT_STATE_THEME['pendiente_cierre'] },
         { label: 'Cerrado', ...MANAGEMENT_STATE_THEME['cerrado'] },
-        { label: 'Rechazado / cancelado', ...MANAGEMENT_STATE_THEME['rechazado'] },
+        { label: 'Rechazado', ...MANAGEMENT_STATE_THEME['rechazado'] },
+        { label: 'Cancelado', ...MANAGEMENT_STATE_THEME['cancelado'] },
       ]
     }
     return [

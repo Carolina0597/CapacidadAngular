@@ -37,13 +37,14 @@ export class EventInfoComponent {
   standalone: true,
   imports: [CommonModule],
   template: `
-    <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr style="background:var(--gco-surface-2)"><th *ngIf="!readonly" class="p-3"></th><th class="text-left p-3" *ngFor="let x of ['Persona','Área','Capacidad','Cruce','Aprobación','Cupo','Observaciones']">{{ x }}</th></tr></thead>
+    <div class="overflow-x-auto"><table class="w-full text-xs"><thead><tr style="background:var(--gco-surface-2)"><th *ngIf="!readonly" class="p-3"></th><th class="text-left p-3" *ngFor="let x of ['Persona','Cargo','Área','Capacidad','Cruce','Aprobación','Cupo','Observaciones']">{{ x }}</th></tr></thead>
     <tbody><tr *ngFor="let en of rows" class="border-t">
       <td *ngIf="!readonly" class="p-3"><input type="checkbox" [checked]="selected.includes(en.id)" (change)="onToggle(en.id, $any($event.target).checked)" /></td>
-      <td class="p-3"><div class="flex items-center gap-2"><img [src]="user(en).foto || '/placeholder-user.jpg'" class="w-8 h-8 rounded-full object-cover" /><div><b>{{ user(en).nombre || en.userId }}</b><div>{{ user(en).cargo }}</div></div></div></td>
+      <td class="p-3"><div class="flex items-center gap-2"><img [src]="user(en).foto || '/placeholder-user.jpg'" class="w-8 h-8 rounded-full object-cover" /><div><b>{{ user(en).nombre || en.userId }}</b><div class="text-[10px]" style="color:var(--gco-text-3)">{{ user(en).correo }}</div></div></div></td>
+      <td class="p-3 font-semibold">{{ user(en).cargo || '—' }}</td>
       <td class="p-3">{{ user(en).area }}</td>
       <td class="p-3">{{ en.capacidadAntes }} → {{ en.capacidadProyectada }} h</td>
-      <td class="p-3"><span *ngIf="en.cruceDetectado" class="font-extrabold uppercase" style="color:var(--gco-red)">CRUCE</span><span *ngIf="!en.cruceDetectado">No</span></td>
+      <td class="p-3"><span *ngIf="!en.cruceDetectado" class="inline-flex rounded-full px-2.5 py-1 font-extrabold" style="background:var(--gco-green-soft);color:var(--gco-green-dark)">No tiene cruce</span><span *ngIf="en.cruceDetectado" class="inline-flex flex-col rounded-lg px-2.5 py-1.5 font-extrabold" style="background:var(--gco-red-soft);color:var(--gco-red)"><span>CRUCE</span><span class="text-[10px] font-semibold normal-case">Con {{ en.eventoCruceNombre || 'otro evento de la agenda' }}</span></span></td>
       <td class="p-3"><div>{{ en.approvalDecision === 'reprogramada' ? 'Rechazado · Propone nueva fecha' : en.approvalState }}</div><div *ngIf="en.proposedDate" class="text-[10px] mt-1 font-semibold">{{ en.proposedDate }} {{ en.proposedTime || '' }}</div></td>
       <td class="p-3">{{ en.estadoCupo }}</td>
       <td class="p-3">{{ en.approvalComment || en.motivoRechazo || '—' }}</td>
@@ -71,7 +72,7 @@ export class PeopleTableComponent {
       <div *ngIf="toast()" class="fixed top-20 right-6 z-50 p-3 rounded-xl text-white" style="background:var(--gco-navy)">{{ toast() }}</div>
 
       <app-card class="p-5 mb-4" style="display:block"><app-event-lifecycle [event]="ev"></app-event-lifecycle></app-card>
-      <div *ngIf="isProm() && displayEnrollments().length" class="flex flex-wrap justify-end gap-2 mb-4"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar personas inscritas</app-btn-soft><app-btn-soft icon="download" (clicked)="exportCitations()">Exportar citas de inscritos</app-btn-soft></div>
+      <div *ngIf="isProm() && displayEnrollments().length" class="flex flex-wrap justify-end gap-2 mb-4"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar personas inscritas</app-btn-soft></div>
 
       <details *ngIf="isProm() && !['finalizado_satisfactorio','finalizado_no_satisfactorio','cancelado'].includes(life().key)" class="mb-4">
         <summary class="cursor-pointer inline-flex items-center gap-2 text-sm font-bold text-red-700"><app-icon name="calendar-x-2" [size]="16"></app-icon>Cancelar evento</summary>
@@ -102,7 +103,7 @@ export class PeopleTableComponent {
       <app-card *ngIf="isProm() && life().key === 'requiere_ajustes'" class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info><div class="mt-5 p-4 rounded-xl" style="background:var(--gco-amber-soft)"><b>Observaciones de For+</b><p class="text-sm mt-1">{{ ev.review?.observaciones || lastTraza(ev) || 'Revisa la información solicitada.' }}</p></div><div class="flex gap-2 mt-5"><a [routerLink]="'/editar-evento/' + ev.id"><app-btn-soft>Editar</app-btn-soft></a><app-btn (clicked)="resubmit()">Reenviar</app-btn></div></app-card>
 
       <!-- Área promotora: evento aplazado por For+ -->
-      <app-card *ngIf="isProm() && life().key === 'aplazado'" class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info><div class="mt-5 p-4 rounded-xl" style="background:var(--gco-amber-soft)"><b>Evento aplazado por For+</b><p class="text-sm mt-1">{{ ev.review?.observaciones || lastTraza(ev) || 'For+ registró un aplazamiento. Revisa la observación y ajusta la programación.' }}</p><p *ngIf="ev.review?.fechaConfirmada" class="text-xs font-bold mt-2">Fecha propuesta: {{ ev.review?.fechaConfirmada }}</p></div><div class="flex gap-2 mt-5"><a [routerLink]="'/editar-evento/' + ev.id"><app-btn-soft>Ajustar evento</app-btn-soft></a><app-btn (clicked)="resubmit()">Reenviar a For+</app-btn></div></app-card>
+      <app-card *ngIf="isProm() && life().key === 'aplazado'" class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info><div class="mt-5 p-4 rounded-xl" style="background:var(--gco-amber-soft)"><b>Evento aplazado por For+</b><p class="text-sm mt-1">{{ ev.review?.observaciones || lastTraza(ev) || 'For+ registró un aplazamiento. Revisa la observación y ajusta la programación.' }}</p><div *ngIf="ev.review?.fechaConfirmada" class="mt-3 grid sm:grid-cols-2 gap-2 text-xs"><div class="rounded-lg bg-white p-3"><b>Fecha propuesta por For+</b><div class="mt-1">{{ ev.review?.fechaConfirmada }}</div></div><div class="rounded-lg bg-white p-3"><b>Hora propuesta</b><div class="mt-1">{{ $any(ev.model)?.horaPropuesta || 'Por confirmar' }}</div></div></div><div class="mt-4 rounded-lg border border-amber-300 bg-white p-3 text-sm"><b>Gestión del área promotora</b><p class="mt-1">Revisa la propuesta, ajusta el evento desde el formulario y reenvíalo a For+ para una nueva validación.</p></div></div><div class="flex gap-2 mt-5"><a [routerLink]="'/editar-evento/' + ev.id"><app-btn-soft>Ajustar evento</app-btn-soft></a><app-btn (clicked)="resubmit()">Reenviar a For+</app-btn></div></app-card>
 
       <!-- Área promotora: en inscripción -->
       <app-card *ngIf="isProm() && life().key === 'aprobado_en_inscripcion'" class="p-6" style="display:block">
@@ -118,7 +119,7 @@ export class PeopleTableComponent {
       <!-- Área promotora: inscripciones cerradas / pendiente ejecución -->
       <div *ngIf="isProm() && ['aprobado_inscripciones_cerradas','aprobado_pendiente_ejecucion'].includes(life().key)" class="space-y-4">
         <app-card class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info></app-card>
-        <app-card class="p-6" style="display:block"><div class="flex flex-wrap justify-between gap-3 mb-3"><h3 class="font-extrabold">Participantes aprobados</h3><div class="flex flex-wrap gap-2"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar inscritos en Excel</app-btn-soft><app-btn-soft icon="download" (clicked)="exportCitations()">Exportar citas</app-btn-soft></div></div><app-people-table [rows]="approved()" [readonly]="true"></app-people-table><h3 class="font-extrabold mt-6 mb-3">Personas rechazadas</h3><app-people-table [rows]="rejected()" [readonly]="true"></app-people-table><div class="mt-5 rounded-xl p-4" style="background:var(--gco-blue-soft)">Inscripciones cerradas. El evento está pendiente de la fecha de ejecución.</div></app-card>
+        <app-card class="p-6" style="display:block"><div class="flex flex-wrap justify-between gap-3 mb-3"><h3 class="font-extrabold">Participantes aprobados</h3><div class="flex flex-wrap gap-2"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar inscritos en Excel</app-btn-soft></div></div><app-people-table [rows]="approved()" [readonly]="true"></app-people-table><h3 class="font-extrabold mt-6 mb-3">Personas rechazadas</h3><app-people-table [rows]="rejected()" [readonly]="true"></app-people-table><div class="mt-5 rounded-xl p-4" style="background:var(--gco-blue-soft)">Inscripciones cerradas. El evento está pendiente de la fecha de ejecución.</div></app-card>
       </div>
 
       <!-- Área promotora: asistencia / cierre -->
@@ -199,7 +200,7 @@ export class EventDetailComponent {
   }
   exportEnrollments() {
     const e = this.ev()!
-    this.exportXls(`Inscritos_${e.id}.xls`, 'Inscritos', ['Nombre','Correo','Área','Cargo','Cruce','Aprobación','Cupo','Observaciones'], this.filteredEnrollments().map((x) => { const u = this.userOf(x); return [u.nombre || x.userId, u.correo || '', u.area || '', u.cargo || '', x.cruceDetectado ? 'CRUCE' : 'No', x.approvalState || '', x.estadoCupo || '', x.approvalComment || x.motivoRechazo || ''] }))
+    this.exportXls(`Inscritos_${e.id}.xls`, 'Inscritos', ['Nombre','Correo','Área','Cargo','Cruce','Aprobación','Cupo','Observaciones'], this.filteredEnrollments().map((x) => { const u = this.userOf(x); return [u.nombre || x.userId, u.correo || '', u.area || '', u.cargo || '', x.cruceDetectado ? 'CRUCE con ' + (x.eventoCruceNombre || 'otro evento') : 'No tiene cruce', x.approvalState || '', x.estadoCupo || '', x.approvalComment || x.motivoRechazo || ''] }))
   }
   exportCitations() {
     const e = this.ev()!

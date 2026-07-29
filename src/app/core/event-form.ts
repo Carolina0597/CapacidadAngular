@@ -514,11 +514,23 @@ export function detectConflicts(m: EventModel): Conflict[] {
     EXISTING_CROSS.forEach((x) => { if (overlap(s.fecha,s.ini,s.fin,x.fecha,x.ini,x.fin)) out.push({ sesion:s.nombre, tipo:"externo", contra:x.name, detalle:`${x.fecha} · ${x.ini}–${x.fin}` }) })
     m.sesiones.forEach((o) => { if (o.id>s.id && overlap(s.fecha,s.ini,s.fin,o.fecha,o.ini,o.fin)) out.push({ sesion:s.nombre,tipo:"interno",contra:o.nombre,detalle:`${o.fecha} · ${o.ini}–${o.fin}` }) })
     const individual=[
-      {correo:"laura.roldan@sistecredito.com",fecha:"2026-08-20",ini:"08:00",fin:"10:00",evento:"Comité de Riesgos"},
-      {correo:"daniel.marin@sistecredito.com",fecha:"2026-08-20",ini:"10:00",fin:"12:00",evento:"Entrenamiento operativo"},
-      {correo:"sandra.roldan@sistecredito.com",fecha:"2026-08-21",ini:"14:00",fin:"16:00",evento:"Mesa de operación"},
+      {nombre:"Laura Roldán",correo:"laura.roldan@sistecredito.com",fecha:"2026-08-20",ini:"08:00",fin:"10:00",evento:"Comité de Riesgos",condicion:"Asistencia obligatoria"},
+      {nombre:"Daniel Marín",correo:"daniel.marin@sistecredito.com",fecha:"2026-08-20",ini:"10:00",fin:"12:00",evento:"Entrenamiento operativo",condicion:"Inscrito"},
+      {nombre:"Sandra Roldán",correo:"sandra.roldan@sistecredito.com",fecha:"2026-08-21",ini:"14:00",fin:"16:00",evento:"Mesa de operación",condicion:"Asistencia obligatoria"},
     ]
-    individual.forEach(x=>{if(invited.has(x.correo)&&overlap(s.fecha,s.ini,s.fin,x.fecha,x.ini,x.fin)) out.push({sesion:s.nombre,tipo:"persona",contra:x.correo,detalle:`${x.correo} ya tiene “${x.evento}” · ${x.ini}–${x.fin}`})})
+    individual.forEach(x=>{if(invited.has(x.correo)&&overlap(s.fecha,s.ini,s.fin,x.fecha,x.ini,x.fin)) out.push({sesion:s.nombre,tipo:"persona",contra:x.correo,detalle:`${x.nombre} tiene cruce con “${x.evento}” (${x.condicion}) · ${x.ini}–${x.fin}`})})
+
+    // Caso demostrativo solicitado: evento sin cupos ni inscripción, con varias sesiones.
+    // Al programar la segunda sesión se muestran personas que ya tienen compromisos.
+    if (!m.requiereCupos && !m.requiereInscripcion && m.sesiones.length > 1 && s.id === m.sesiones[1]?.id && s.fecha && s.ini && s.fin) {
+      const demo = [
+        { nombre: "Laura Roldán", evento: "Comité mensual de Riesgos", condicion: "Asistencia obligatoria", hora: "08:00–10:00" },
+        { nombre: "Daniel Marín", evento: "Café con los que saben", condicion: "Inscrito", hora: "09:00–11:00" },
+        { nombre: "Sandra Roldán", evento: "Reinducción SST", condicion: "Asistencia obligatoria", hora: "10:00–12:00" },
+        { nombre: "Juliana González", evento: "Laboratorio de innovación", condicion: "Inscrita", hora: "10:30–12:30" },
+      ]
+      demo.forEach(x => out.push({ sesion: s.nombre, tipo: "persona", contra: x.nombre, detalle: `${x.nombre} tiene cruce con “${x.evento}” · ${x.condicion} · ${x.hora}` }))
+    }
   })
   return out
 }
