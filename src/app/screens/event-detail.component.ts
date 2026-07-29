@@ -43,7 +43,7 @@ export class EventInfoComponent {
       <td class="p-3"><div class="flex items-center gap-2"><img [src]="user(en).foto || '/placeholder-user.jpg'" class="w-8 h-8 rounded-full object-cover" /><div><b>{{ user(en).nombre || en.userId }}</b><div>{{ user(en).cargo }}</div></div></div></td>
       <td class="p-3">{{ user(en).area }}</td>
       <td class="p-3">{{ en.capacidadAntes }} → {{ en.capacidadProyectada }} h</td>
-      <td class="p-3">{{ en.cruceDetectado ? 'Sí' : 'No' }}</td>
+      <td class="p-3"><span *ngIf="en.cruceDetectado" class="font-extrabold uppercase" style="color:var(--gco-red)">CRUCE</span><span *ngIf="!en.cruceDetectado">No</span></td>
       <td class="p-3"><div>{{ en.approvalDecision === 'reprogramada' ? 'Rechazado · Propone nueva fecha' : en.approvalState }}</div><div *ngIf="en.proposedDate" class="text-[10px] mt-1 font-semibold">{{ en.proposedDate }} {{ en.proposedTime || '' }}</div></td>
       <td class="p-3">{{ en.estadoCupo }}</td>
       <td class="p-3">{{ en.approvalComment || en.motivoRechazo || '—' }}</td>
@@ -71,6 +71,7 @@ export class PeopleTableComponent {
       <div *ngIf="toast()" class="fixed top-20 right-6 z-50 p-3 rounded-xl text-white" style="background:var(--gco-navy)">{{ toast() }}</div>
 
       <app-card class="p-5 mb-4" style="display:block"><app-event-lifecycle [event]="ev"></app-event-lifecycle></app-card>
+      <div *ngIf="isProm() && displayEnrollments().length" class="flex flex-wrap justify-end gap-2 mb-4"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar personas inscritas</app-btn-soft><app-btn-soft icon="download" (clicked)="exportCitations()">Exportar citas de inscritos</app-btn-soft></div>
 
       <details *ngIf="isProm() && !['finalizado_satisfactorio','finalizado_no_satisfactorio','cancelado'].includes(life().key)" class="mb-4">
         <summary class="cursor-pointer inline-flex items-center gap-2 text-sm font-bold text-red-700"><app-icon name="calendar-x-2" [size]="16"></app-icon>Cancelar evento</summary>
@@ -100,17 +101,24 @@ export class PeopleTableComponent {
       <!-- Área promotora: requiere ajustes -->
       <app-card *ngIf="isProm() && life().key === 'requiere_ajustes'" class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info><div class="mt-5 p-4 rounded-xl" style="background:var(--gco-amber-soft)"><b>Observaciones de For+</b><p class="text-sm mt-1">{{ ev.review?.observaciones || lastTraza(ev) || 'Revisa la información solicitada.' }}</p></div><div class="flex gap-2 mt-5"><a [routerLink]="'/editar-evento/' + ev.id"><app-btn-soft>Editar</app-btn-soft></a><app-btn (clicked)="resubmit()">Reenviar</app-btn></div></app-card>
 
+      <!-- Área promotora: evento aplazado por For+ -->
+      <app-card *ngIf="isProm() && life().key === 'aplazado'" class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info><div class="mt-5 p-4 rounded-xl" style="background:var(--gco-amber-soft)"><b>Evento aplazado por For+</b><p class="text-sm mt-1">{{ ev.review?.observaciones || lastTraza(ev) || 'For+ registró un aplazamiento. Revisa la observación y ajusta la programación.' }}</p><p *ngIf="ev.review?.fechaConfirmada" class="text-xs font-bold mt-2">Fecha propuesta: {{ ev.review?.fechaConfirmada }}</p></div><div class="flex gap-2 mt-5"><a [routerLink]="'/editar-evento/' + ev.id"><app-btn-soft>Ajustar evento</app-btn-soft></a><app-btn (clicked)="resubmit()">Reenviar a For+</app-btn></div></app-card>
+
       <!-- Área promotora: en inscripción -->
       <app-card *ngIf="isProm() && life().key === 'aprobado_en_inscripcion'" class="p-6" style="display:block">
-        <div class="flex flex-wrap justify-between gap-3 mb-5"><div><h3 class="font-extrabold">Personas inscritas</h3><p class="text-sm">Aprueba cupos, rechaza o solicita aprobación a un correo específico.</p></div><app-btn-soft (clicked)="closeInscripciones()">Cerrar inscripciones</app-btn-soft></div>
+        <div class="flex flex-wrap justify-between gap-3 mb-5"><div><h3 class="font-extrabold">Personas inscritas</h3><p class="text-sm">Aprueba cupos, rechaza o solicita aprobación a un correo específico.</p></div><div class="flex flex-wrap gap-2"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar inscritos en Excel</app-btn-soft><app-btn-soft (clicked)="closeInscripciones()">Cerrar inscripciones</app-btn-soft></div></div>
+        <div class="grid sm:grid-cols-2 gap-3 mb-4">
+          <div><label class="text-xs font-bold">Filtrar por área</label><select class="in" [value]="areaFilter()" (change)="areaFilter.set($any($event.target).value)"><option value="todas">Todas las áreas</option><option *ngFor="let x of enrollmentAreas()" [value]="x">{{ x }}</option></select></div>
+          <div><label class="text-xs font-bold">Filtrar por cargo</label><select class="in" [value]="cargoFilter()" (change)="cargoFilter.set($any($event.target).value)"><option value="todos">Todos los cargos</option><option *ngFor="let x of enrollmentCargos()" [value]="x">{{ x }}</option></select></div>
+        </div>
         <div class="flex flex-wrap gap-2 mb-4" *ngIf="selected().length > 0"><input [value]="email()" (input)="email.set($any($event.target).value)" placeholder="correo.aprobador@sistecredito.com" class="px-3 py-2 rounded-lg text-sm border min-w-72" /><app-btn-soft icon="mail" (clicked)="requestApproval()">Solicitar aprobación</app-btn-soft><app-btn (clicked)="approveSeats()">Aprobar cupo</app-btn><app-btn-soft (clicked)="rejectSeats()">Rechazar</app-btn-soft></div>
-        <app-people-table [rows]="displayEnrollments()" [selected]="selected()" [onToggleFn]="toggleSel"></app-people-table>
+        <app-people-table [rows]="filteredEnrollments()" [selected]="selected()" [onToggleFn]="toggleSel"></app-people-table>
       </app-card>
 
       <!-- Área promotora: inscripciones cerradas / pendiente ejecución -->
       <div *ngIf="isProm() && ['aprobado_inscripciones_cerradas','aprobado_pendiente_ejecucion'].includes(life().key)" class="space-y-4">
         <app-card class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info></app-card>
-        <app-card class="p-6" style="display:block"><h3 class="font-extrabold mb-3">Participantes aprobados</h3><app-people-table [rows]="approved()" [readonly]="true"></app-people-table><h3 class="font-extrabold mt-6 mb-3">Personas rechazadas</h3><app-people-table [rows]="rejected()" [readonly]="true"></app-people-table><div class="mt-5 rounded-xl p-4" style="background:var(--gco-blue-soft)">Inscripciones cerradas. El evento está pendiente de la fecha de ejecución.</div></app-card>
+        <app-card class="p-6" style="display:block"><div class="flex flex-wrap justify-between gap-3 mb-3"><h3 class="font-extrabold">Participantes aprobados</h3><div class="flex flex-wrap gap-2"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar inscritos en Excel</app-btn-soft><app-btn-soft icon="download" (clicked)="exportCitations()">Exportar citas</app-btn-soft></div></div><app-people-table [rows]="approved()" [readonly]="true"></app-people-table><h3 class="font-extrabold mt-6 mb-3">Personas rechazadas</h3><app-people-table [rows]="rejected()" [readonly]="true"></app-people-table><div class="mt-5 rounded-xl p-4" style="background:var(--gco-blue-soft)">Inscripciones cerradas. El evento está pendiente de la fecha de ejecución.</div></app-card>
       </div>
 
       <!-- Área promotora: asistencia / cierre -->
@@ -140,6 +148,8 @@ export class EventDetailComponent {
   decisionObs = signal('')
   postponeDate = signal('')
   postponeTime = signal('')
+  areaFilter = signal('todas')
+  cargoFilter = signal('todos')
 
   private id = signal('')
   constructor(private store: GcoStore, route: ActivatedRoute) { route.paramMap.subscribe((p) => this.id.set(p.get('id') || '')) }
@@ -154,6 +164,9 @@ export class EventDetailComponent {
   isFor = computed(() => this.role() === 'for_plus')
   isProm = computed(() => this.role() === 'area_promotora')
   displayEnrollments = computed(() => this.enrollments().map((en) => { const ap = this.approvals().find((a) => a.enrollmentIds.includes(en.id)); const last = ap?.respuestas?.at(-1); return { ...en, approvalComment: last?.observacion, approvalDecision: last?.decision, proposedDate: last?.nuevaFecha, proposedTime: last?.nuevaHora } }))
+  enrollmentAreas = computed(() => [...new Set(this.displayEnrollments().map((x) => this.userOf(x).area).filter(Boolean))].sort())
+  enrollmentCargos = computed(() => [...new Set(this.displayEnrollments().map((x) => this.userOf(x).cargo).filter(Boolean))].sort())
+  filteredEnrollments = computed(() => this.displayEnrollments().filter((x) => (this.areaFilter() === 'todas' || this.userOf(x).area === this.areaFilter()) && (this.cargoFilter() === 'todos' || this.userOf(x).cargo === this.cargoFilter())))
   approved = computed(() => this.displayEnrollments().filter((x) => x.estadoCupo === 'aprobado'))
   rejected = computed(() => this.displayEnrollments().filter((x) => x.estadoCupo === 'rechazado' || x.approvalState === 'rechazada'))
 
@@ -177,6 +190,22 @@ export class EventDetailComponent {
   }
   resubmit() { this.store.resubmitEvent(this.ev()!.id, this.actor()); this.flash('Evento enviado a revisión.') }
   cancelEvent() { if (!this.cancelObs().trim()) { this.flash('Escribe el motivo de cancelación.'); return } this.store.cancelEvent(this.ev()!.id, this.actor(), this.cancelObs()); this.flash('Evento cancelado.') }
+  private exportXls(filename: string, sheet: string, headers: string[], rows: any[][]) {
+    const esc = (v: any) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const xmlRows = [headers, ...rows].map((row) => `<Row>${row.map((v) => `<Cell><Data ss:Type="String">${esc(v)}</Data></Cell>`).join('')}</Row>`).join('')
+    const xml = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="${esc(sheet)}"><Table>${xmlRows}</Table></Worksheet></Workbook>`
+    const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' })
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; a.click(); URL.revokeObjectURL(a.href)
+  }
+  exportEnrollments() {
+    const e = this.ev()!
+    this.exportXls(`Inscritos_${e.id}.xls`, 'Inscritos', ['Nombre','Correo','Área','Cargo','Cruce','Aprobación','Cupo','Observaciones'], this.filteredEnrollments().map((x) => { const u = this.userOf(x); return [u.nombre || x.userId, u.correo || '', u.area || '', u.cargo || '', x.cruceDetectado ? 'CRUCE' : 'No', x.approvalState || '', x.estadoCupo || '', x.approvalComment || x.motivoRechazo || ''] }))
+  }
+  exportCitations() {
+    const e = this.ev()!
+    const citations = this.store.state().citations.filter((x) => x.eventId === e.id)
+    this.exportXls(`Citas_${e.id}.xls`, 'Citas', ['Persona','Correo','Fecha programada','Asunto','Estado','Lugar o enlace'], citations.map((x) => { const u = USERS[x.userId] || {} as any; return [u.nombre || x.userId, u.correo || '', x.fechaProgramada || e.fecha, x.asunto, x.estado, x.location || x.link || ''] }))
+  }
   closeInscripciones() { this.store.setEventOperationalStatus(this.ev()!.id, 'inscripciones_cerradas', this.actor(), 'Cierre de inscripciones'); this.flash('Inscripciones cerradas.') }
   requestApproval() { if (!this.email().includes('@')) { this.flash('Ingresa el correo de la persona aprobadora.'); return } const e = this.ev()!; this.store.requestApproval(e.id, this.selected(), this.actor(), { approverType: 'aprobador_especifico', approvers: [this.email()], correosAprobadores: [this.email()], regla: 'todos', fechaLimite: e.review?.limiteCupos || '', instrucciones: 'Validar capacidad, cruces y disponibilidad.', recordatorios: true }); this.selected.set([]); this.email.set(''); this.flash('Solicitud enviada al correo indicado.') }
   approveSeats() { this.selected().forEach((x) => this.store.setSeat(x, 'aprobado', this.actor())); this.selected.set([]) }
