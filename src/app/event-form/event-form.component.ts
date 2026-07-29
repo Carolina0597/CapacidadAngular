@@ -84,9 +84,9 @@ const CARD_STYLE = 'background:var(--gco-surface);border:1px solid var(--gco-bor
             </div>
             <div class="p-5">
               <ef-basic-info *ngIf="step() === 1" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
-              <ef-audience *ngIf="step() === 2" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
-              <ef-schedule *ngIf="step() === 3" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
-              <ef-capacity *ngIf="step() === 4" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
+              <ef-capacity *ngIf="step() === 2" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
+              <ef-audience *ngIf="step() === 3" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
+              <ef-schedule *ngIf="step() === 4" [m]="m" [errors]="errors()" (patch)="applyPatch($event)" />
               <ef-review *ngIf="step() === 5" [m]="m" (goto)="goto($event)" />
             </div>
           </section>
