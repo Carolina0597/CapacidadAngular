@@ -1,0 +1,11 @@
+{
+  "name": "CapacidadAngular",
+  "forwardPorts": [4200],
+  "portsAttributes": {
+    "4200": {
+      "label": "Angular For+",
+      "protocol": "http",
+      "onAutoForward": "openPreview"
+    }
+  }
+}

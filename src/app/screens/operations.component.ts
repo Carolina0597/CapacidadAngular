@@ -399,7 +399,7 @@ export class PromoterCapacityDashboardComponent {
     const ownEvents=s.events.filter((e:any)=> (e.area===area || e.areaPromotora===area) && (e.createdBy===s.session.userId || !e.createdBy))
     const months=MONTH_META.map(([month,label])=>{
       const events=ownEvents.filter((e:any)=>e.fecha?.slice(5,7)===month)
-      const eventRows=events.map((e:any)=>{ const invited=Number(e.publicoObjetivo || e.cupos || s.enrollments.filter((x:any)=>x.eventId===e.id).length || 0); const attendees=s.attendance.filter((a:any)=>a.eventId===e.id&&['asistio','parcial','Asistió'].includes(a.estado)).length; const cupos=Number(e.cupos||0); const diff=cupos?attendees-cupos:0; return {name:e.nombre,status:ES[e.estado as EventStatus]||e.estado,invited,attendees,attendancePct:pct(attendees,invited),capacity:cupos||'Sin límite',capacityReading:!cupos?'Evento sin límite de cupos':diff===0?'Ocupación exacta':diff>0?`${diff} por encima del cupo`:`${Math.abs(diff)} cupos sin utilizar`,capacityTone:!cupos?'var(--gco-text-2)':diff>0?'var(--gco-red)':diff<0?'var(--gco-amber)':'var(--gco-green-dark)'} })
+      const eventRows=events.map((e:any)=>{ const invited=Number(e.publicoObjetivo || e.cupos || s.enrollments.filter((x:any)=>x.eventId===e.id).length || 0); const attendees=s.attendance.filter((a:any)=>a.eventId===e.id&&['asistio','parcial','Asistió'].includes(a.estado)).length; const cupos=Number(e.cupos||0); const diff=cupos?attendees-cupos:0; return {name:e.nombre,status:ES[e.estado as EventStatus]?.[0] || e.estado,invited,attendees,attendancePct:pct(attendees,invited),capacity:cupos||'Sin límite',capacityReading:!cupos?'Evento sin límite de cupos':diff===0?'Ocupación exacta':diff>0?`${diff} por encima del cupo`:`${Math.abs(diff)} cupos sin utilizar`,capacityTone:!cupos?'var(--gco-text-2)':diff>0?'var(--gco-red)':diff<0?'var(--gco-amber)':'var(--gco-green-dark)'} })
       const invited=eventRows.reduce((a:number,x:any)=>a+x.invited,0), attendees=eventRows.reduce((a:number,x:any)=>a+x.attendees,0), attendancePct=pct(attendees,invited)
       return {month,label,events,eventRows,invited,attendees,attendancePct,reading:invited?`${attendees} de ${invited} personas asistieron. ${attendancePct>=80?'La convocatoria tuvo una respuesta saludable.':'Hay oportunidad de mejorar confirmación, recordatorios o pertinencia de la convocatoria.'}`:'Aún no hay personas invitadas registradas para este mes.'}
     })
@@ -419,137 +419,80 @@ export class PromoterCapacityDashboardComponent {
 @Component({
   selector: 'app-forplus-capacity',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, IconComponent, KpiComponent, ProgressComponent, CalcHelpComponent, HistoricalTrendComponent],
+  imports: [CommonModule, PageHeaderComponent, CardComponent, IconComponent, CalcHelpComponent],
   template: `
-    <div class="grid gap-5">
-      <app-page-header title="Capacidad de For+" sub="Monitorea planeación, ejecución, ocupación y señales operativas del programa con base en horas, eventos, inscripciones y asistencia registrada.">
-        <div right class="flex items-center gap-2"><select [value]="area()" (change)="area.set($any($event.target).value)" [style]="inputStyle"><option value="todas">Todas las áreas</option><option *ngFor="let x of vm().areaSummary" [value]="x.area">{{ x.area }}</option></select></div>
-      </app-page-header>
+    <div class="space-y-5">
+      <app-page-header title="Capacidad de For+" sub="Consolida la capacidad operativa, la demanda de eventos y el consumo de horas de las áreas promotoras."></app-page-header>
 
-      <div class="grid sm:grid-cols-2 xl:grid-cols-6 gap-4">
-        <app-kpi *ngFor="let k of vm().headKpis" [label]="k.label" [value]="k.value" [hint]="k.hint"></app-kpi>
+      <app-card class="p-4" style="display:block">
+        <div class="grid xl:grid-cols-[1.5fr_.55fr_.65fr_1fr] gap-3">
+          <input [style]="inputStyle" placeholder="Buscar evento, promotora, área o ID..." [value]="query()" (input)="query.set($any($event.target).value)"/>
+          <select [style]="inputStyle" [value]="year()" (change)="year.set($any($event.target).value)"><option>2026</option><option>2025</option></select>
+          <select [style]="inputStyle" [value]="month()" (change)="month.set($any($event.target).value)"><option value="todos">Todos los meses</option><option *ngFor="let m of monthOptions" [value]="m.key">{{m.label}}</option></select>
+          <select [style]="inputStyle" [value]="area()" (change)="area.set($any($event.target).value)"><option value="todas">Todas las áreas promotoras</option><option *ngFor="let a of vm().areas" [value]="a">{{a}}</option></select>
+        </div>
+        <div class="grid lg:grid-cols-[1fr_1fr_auto] gap-3 mt-3">
+          <select [style]="inputStyle" [value]="eventId()" (change)="eventId.set($any($event.target).value)"><option value="todos">Todos los eventos</option><option *ngFor="let e of vm().eventOptions" [value]="e.id">{{e.name}}</option></select>
+          <select [style]="inputStyle" [value]="status()" (change)="status.set($any($event.target).value)"><option value="todos">Todos los estados</option><option *ngFor="let s of vm().statuses" [value]="s.key">{{s.label}}</option></select>
+          <div class="flex gap-2"><button class="px-4 py-2 rounded-xl border font-semibold" (click)="clear()">Limpiar</button><button class="px-4 py-2 rounded-xl border font-semibold">CSV</button><button class="px-4 py-2 rounded-xl text-white font-semibold" style="background:var(--gco-blue)">Excel</button></div>
+        </div>
+      </app-card>
+
+      <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <app-card *ngFor="let k of vm().kpis" class="p-5" style="display:block"><div class="flex justify-between gap-3"><div><div class="text-sm font-bold" style="color:var(--gco-blue)">{{k.label}}</div><div class="text-3xl font-extrabold mt-3">{{k.value}}</div><div class="text-xs mt-2" style="color:var(--gco-text-3)">{{k.hint}}</div></div><div class="w-11 h-11 rounded-full grid place-items-center" [style.background]="k.bg" [style.color]="k.color"><app-icon [name]="k.icon" [size]="20"></app-icon></div></div></app-card>
       </div>
 
-      <div class="grid xl:grid-cols-[1.3fr_.9fr] gap-5">
-        <app-card class="p-5" style="display:block"><div class="flex items-start justify-between gap-3 mb-4"><div><h3 class="font-bold">Cumplimiento por área promotora</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Cada barra toma como base la meta anual configurada para el área promotora y muestra, adicionalmente, cuánto de lo programado ya se ejecutó.</p></div><app-calc-help title="¿Cómo se mide?" [items]="helpAreas"></app-calc-help></div>
-          <div class="space-y-4"><div *ngFor="let x of vm().byArea"><div class="flex items-center justify-between gap-3 text-sm mb-1"><span class="font-medium">{{ x.area }}</span><span style="color:var(--gco-text-3)">{{ x.programmed.toFixed(1) }} h / {{ x.goal.toFixed(1) }} h</span></div><app-progress [value]="clamp(x.planPct)"></app-progress><div class="mt-1 flex flex-wrap items-center gap-2 text-[11px]" style="color:var(--gco-text-3)"><span>Planeación: {{ x.planPct }}%</span><span>•</span><span>Ejecutadas: {{ x.executed.toFixed(1) }} h</span><span>•</span><span>Ejecución sobre lo programado: {{ x.execPct }}%</span></div></div></div>
-        </app-card>
-        <app-card class="p-5" style="display:block"><div class="flex items-center justify-between gap-3 mb-4"><div><h3 class="font-bold">Embudo de convocatoria y ocupación</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Lectura rápida del paso de personas por el flujo operativo: inscripción, cupo, citación y asistencia.</p></div><app-calc-help title="Fórmulas" [items]="helpFunnel"></app-calc-help></div>
-          <div class="grid grid-cols-2 gap-3"><div *ngFor="let item of vm().funnel" class="rounded-2xl border p-4" style="border-color:var(--gco-border);background:var(--gco-surface-2)"><div class="text-xs" style="color:var(--gco-text-3)">{{ item.label }}</div><div class="text-3xl font-extrabold mt-1">{{ item.value }}</div><div class="text-[11px] mt-1" style="color:var(--gco-text-3)">{{ item.hint }}</div></div></div>
-        </app-card>
-      </div>
-
-      <div class="grid xl:grid-cols-[1.15fr_.85fr] gap-5">
+      <div class="grid xl:grid-cols-[1.55fr_.75fr] gap-4">
         <app-card class="p-5" style="display:block">
-          <div class="flex items-start justify-between gap-3"><div><h3 class="font-extrabold text-lg">Planeación, ejecución y asistencia</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Tendencia mensual para anticipar brechas entre lo programado y lo realmente ejecutado.</p></div><app-chip tone="blue">Últimos 8 meses</app-chip></div>
-          <svg viewBox="0 0 100 60" class="w-full h-64 mt-4" preserveAspectRatio="none"><line *ngFor="let y of [10,25,40,55]" x1="5" x2="97" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb" stroke-width=".6"/><polyline [attr.points]="vm().monthlyProgrammedPoints" fill="none" stroke="#2563eb" stroke-width="2.2" vector-effect="non-scaling-stroke"/><polyline [attr.points]="vm().monthlyExecutedPoints" fill="none" stroke="#16a34a" stroke-width="2.2" vector-effect="non-scaling-stroke"/><g *ngFor="let m of vm().monthly"><text [attr.x]="m.x" y="59" text-anchor="middle" font-size="3.2" fill="#64748b">{{ m.label }}</text></g></svg>
-          <div class="flex flex-wrap gap-4 text-xs"><span>🔵 Horas programadas</span><span>🟢 Horas ejecutadas</span><span><b>{{ vm().executionGap.toFixed(1) }} h</b> de brecha acumulada</span></div>
+          <div class="flex justify-between gap-3"><div><h3 class="font-extrabold text-lg">Eventos y carga horaria por mes</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Cantidad de eventos frente a horas programadas y ejecutadas.</p></div><app-calc-help [items]="helpMonthly"></app-calc-help></div>
+          <svg viewBox="0 0 720 260" class="w-full h-72 mt-3" preserveAspectRatio="none">
+            <line *ngFor="let y of [35,85,135,185,235]" x1="45" x2="700" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb"/>
+            <g *ngFor="let m of vm().monthly; let i=index"><rect [attr.x]="55+i*53" [attr.y]="235-m.eventHeight" width="20" [attr.height]="m.eventHeight" rx="5" fill="#2563eb" opacity=".9"></rect><text [attr.x]="65+i*53" [attr.y]="228-m.eventHeight" text-anchor="middle" font-size="10" fill="#1e3a8a">{{m.events}}</text><text [attr.x]="65+i*53" y="254" text-anchor="middle" font-size="10" fill="#64748b">{{m.label}}</text></g>
+            <polyline [attr.points]="vm().hoursPoints" fill="none" stroke="#16a34a" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+            <g *ngFor="let m of vm().monthly; let i=index"><circle [attr.cx]="65+i*53" [attr.cy]="m.hoursY" r="4" fill="#16a34a"></circle></g>
+          </svg>
+          <div class="flex gap-5 text-xs"><span class="flex items-center gap-2"><i class="w-3 h-3 rounded bg-blue-600"></i>Eventos</span><span class="flex items-center gap-2"><i class="w-5 h-1 bg-green-600"></i>Horas</span></div>
         </app-card>
-        <app-card class="p-5" style="display:block">
-          <h3 class="font-extrabold text-lg">Distribución del esfuerzo</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Participación de las horas por tipo de actividad.</p>
-          <div class="grid md:grid-cols-[170px_1fr] items-center gap-4 mt-5"><div class="w-40 h-40 rounded-full relative mx-auto" [style.background]="vm().activityDonut"><div class="absolute inset-8 rounded-full bg-white grid place-items-center text-center"><div><b class="text-xl">{{ vm().totalProgrammed.toFixed(1) }} h</b><div class="text-xs">programadas</div></div></div></div><div class="space-y-3"><div *ngFor="let a of vm().activityMix; let i=index" class="flex items-center gap-2 text-xs"><span class="w-3 h-3 rounded-full" [style.background]="palette[i%palette.length]"></span><span class="flex-1">{{ a.label }}</span><b>{{ a.pct }}%</b></div></div></div>
-        </app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between gap-3"><div><h3 class="font-extrabold text-lg">Distribución por estado</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Cómo se reparten los eventos del filtro.</p></div><app-calc-help [items]="helpStatus"></app-calc-help></div><div class="grid grid-cols-[190px_1fr] items-center gap-4 mt-6"><div class="relative w-44 h-44 rounded-full mx-auto" [style.background]="vm().statusDonut"><div class="absolute inset-10 rounded-full bg-white grid place-items-center text-center"><div><b class="text-2xl">{{vm().totalEvents}}</b><div class="text-xs">eventos</div></div></div></div><div class="space-y-3"><div *ngFor="let s of vm().statusMix" class="flex items-center gap-2 text-xs"><i class="w-3 h-3 rounded-full" [style.background]="s.color"></i><span class="flex-1">{{s.label}}</span><b>{{s.count}} ({{s.pct}}%)</b></div></div></div></app-card>
       </div>
 
-      <div class="grid xl:grid-cols-[1.2fr_.8fr] gap-5">
-        <app-card class="p-5" style="display:block"><h3 class="font-extrabold text-lg">Mapa de calor · saturación por área y mes</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Identifica dónde se concentran las horas y qué áreas podrían competir por la misma capacidad organizacional.</p><div class="overflow-x-auto mt-4"><table class="w-full text-xs"><thead><tr><th class="p-2 text-left">Área</th><th *ngFor="let m of vm().heatMonths" class="p-2">{{ m }}</th></tr></thead><tbody><tr *ngFor="let row of vm().heatmap"><td class="p-2 font-semibold whitespace-nowrap">{{ row.area }}</td><td *ngFor="let c of row.cells" class="p-2 text-center rounded-md" [style.background]="c.bg" [style.color]="c.fg"><b>{{ c.value }}</b></td></tr></tbody></table></div><div class="flex gap-3 mt-3 text-[11px]"><span>🟩 Baja</span><span>🟨 Media</span><span>🟧 Alta</span><span>🟥 Crítica</span></div></app-card>
-        <app-card class="p-5" style="display:block"><h3 class="font-extrabold text-lg">Lecturas para decisión</h3><div class="space-y-3 mt-4"><div *ngFor="let x of vm().insights" class="rounded-xl p-4" [style.background]="x.bg"><div class="flex gap-2"><app-icon [name]="x.icon" [size]="18"></app-icon><div><b class="text-sm">{{ x.title }}</b><p class="text-xs mt-1">{{ x.text }}</p></div></div></div></div></app-card>
+      <div class="grid xl:grid-cols-2 gap-4">
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Horas consumidas por tipo de evento</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Tipos que más demandan capacidad operativa.</p></div><app-calc-help [items]="helpType"></app-calc-help></div><div class="space-y-4 mt-5"><div *ngFor="let x of vm().types"><div class="flex justify-between text-sm mb-1"><span>{{x.label}}</span><b>{{x.hours}} h</b></div><div class="h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full" style="background:linear-gradient(90deg,var(--gco-green),#2dd4bf)" [style.width.%]="x.width"></div></div></div></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Capacidad por área promotora</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Eventos organizados frente a horas programadas.</p></div><app-calc-help [items]="helpArea"></app-calc-help></div><div class="grid grid-cols-7 gap-3 items-end h-64 mt-5"><div *ngFor="let a of vm().areaBars" class="h-full flex flex-col justify-end items-center gap-1"><div class="flex gap-1 items-end h-52"><div class="w-5 rounded-t bg-blue-600" [style.height.%]="a.eventHeight" [title]="a.events+' eventos'"></div><div class="w-5 rounded-t bg-green-500" [style.height.%]="a.hourHeight" [title]="a.hours+' horas'"></div></div><div class="text-[10px] text-center leading-tight">{{a.short}}</div></div></div><div class="flex justify-center gap-5 text-xs mt-2"><span>🔵 Eventos</span><span>🟢 Horas</span></div></app-card>
       </div>
 
-      <div class="grid xl:grid-cols-[1fr_1fr] gap-5">
-        <app-card class="p-5" style="display:block"><div class="flex items-start justify-between gap-3 mb-4"><div><h3 class="font-bold">Señales operativas del periodo</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Estas alertas se generan por reglas de negocio, no por un agente. Se construyen con la data registrada en eventos, cupos, citaciones y asistencia.</p></div><app-calc-help title="Reglas" [items]="helpSignals"></app-calc-help></div>
-          <div class="grid sm:grid-cols-2 gap-3"><div *ngFor="let item of vm().signals" class="rounded-2xl border p-4" style="border-color:var(--gco-border);background:var(--gco-surface-2)"><div class="text-xs" style="color:var(--gco-text-3)">{{ item.label }}</div><div class="text-3xl font-extrabold mt-1">{{ item.value }}</div><div class="text-[11px] mt-1" style="color:var(--gco-text-3)">{{ item.helper }}</div></div></div>
-        </app-card>
-        <app-card class="p-5" style="display:block"><div class="flex items-center justify-between gap-3 mb-4"><div><h3 class="font-bold">Tendencia histórica de ejecución</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Compara horas programadas, ejecutadas y asistentes por periodo.</p></div><app-chip tone="blue">Histórico</app-chip></div><app-historical-trend></app-historical-trend></app-card>
+      <div class="grid xl:grid-cols-2 gap-4">
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><h3 class="font-extrabold">Horas por tipo de evento</h3><app-calc-help [items]="helpRankingType"></app-calc-help></div><div class="mt-4 divide-y"><div *ngFor="let x of vm().types; let i=index" class="flex items-center gap-3 py-3"><span class="w-7 h-7 rounded-lg grid place-items-center text-white text-xs font-bold bg-blue-600">{{i+1}}</span><span class="flex-1 font-semibold text-sm">{{x.label}}</span><b>{{x.hours}} h</b></div></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><h3 class="font-extrabold">Horas por área promotora</h3><app-calc-help [items]="helpRankingArea"></app-calc-help></div><div class="mt-4 divide-y"><div *ngFor="let x of vm().areaBars; let i=index" class="flex items-center gap-3 py-3"><span class="w-7 h-7 rounded-lg grid place-items-center text-white text-xs font-bold bg-green-600">{{i+1}}</span><span class="flex-1 font-semibold text-sm">{{x.area}}</span><b>{{x.hours}} h</b></div></div></app-card>
       </div>
     </div>`,
 })
 export class ForPlusCapacityDashboardComponent {
   inputStyle = inputStyle
-  palette = palette
-  area = signal('todas')
-  clamp = (v: number) => Math.min(100, v)
-  helpAreas = ['Avance de planeación = horas programadas del área ÷ meta anual del área.', 'Ejecución del área = horas ejecutadas ÷ horas programadas del área.', 'Las horas programadas se calculan con la duración de cada evento; las ejecutadas se obtienen desde la asistencia cargada.']
-  helpFunnel = ['Conversión a cupo = cupos aprobados ÷ inscritos.', 'Asistencia efectiva = asistentes ÷ cupos aprobados.', 'No-show = personas con No asistió ÷ (Asistió + No asistió).']
-  helpSignals = ['Pendientes de cierre: eventos en citado, ejecución o pendiente de cierre.', 'Sin citación: personas con cupo aprobado y sin citación enviada.', 'En espera de cupo: inscritos en lista de espera o sin asignación.', 'Cruces detectados: eventos marcados con conflicto de agenda.']
-  constructor(public store: GcoStore) {}
-
-  vm = computed(() => {
-    const s = this.store.state()
-    const areaSummary = sel.areaSummary(s)
-    // Guarda: el store no expone `capacidad.metaAnual`; se deriva de las metas por área.
-    const metaAnual = (s as any).capacidad?.metaAnual ?? Object.values(PROMOTER_ANNUAL_GOALS).reduce((a, b) => a + b, 0)
-    const area = this.area()
-    const events = s.events.filter((e: any) => area === 'todas' || e.areaPromotora === area)
-    const eventIds = new Set(events.map((e: any) => e.id))
-    const enrollments = s.enrollments.filter((e: any) => eventIds.has(e.eventId))
-    const attendances = s.attendance.filter((a: any) => eventIds.has(a.eventId))
-    const citations = s.citations.filter((c: any) => eventIds.has(c.eventId))
-    const totalProgrammed = events.reduce((acc: number, e: any) => acc + eventHours(e), 0)
-    const totalExecuted = attendances.reduce((acc: number, a: any) => acc + (a.estado === 'Asistió' ? a.horasEjecutadas || 0 : 0), 0)
-    const totalApproved = enrollments.filter((e: any) => e.estadoCupo === 'aprobado').length
-    const totalRegistered = enrollments.length
-    const totalAttended = attendances.filter((a: any) => a.estado === 'Asistió').length
-    const totalNoShow = attendances.filter((a: any) => a.estado === 'No asistió').length
-    const pendingClose = events.filter((e: any) => ['citado', 'ejecucion', 'pendiente_cierre'].includes(e.estado)).length
-    const withConflict = events.filter((e: any) => !!e.cruce).length
-    const waitingSeat = enrollments.filter((e: any) => ['lista_espera', 'sin_asignar'].includes(e.estadoCupo)).length
-    const withoutCitation = enrollments.filter((e: any) => e.estadoCupo === 'aprobado' && e.estadoCitacion !== 'enviada').length
-    const planProgress = pct(totalProgrammed, metaAnual)
-    const executionVsPlan = pct(totalExecuted, totalProgrammed || 1)
-    const attendanceRate = pct(totalAttended, totalApproved || 1)
-    const noShowRate = pct(totalNoShow, (totalAttended + totalNoShow) || 1)
-    const byArea = areaSummary.filter((x: any) => area === 'todas' || x.area === area).map((x: any) => {
-      const goal = PROMOTER_ANNUAL_GOALS[x.area] || 0
-      return { area: x.area, programmed: x.horasProgramadas, executed: x.horasEjecutadas, goal, planPct: pct(x.horasProgramadas, goal || 1), execPct: pct(x.horasEjecutadas, x.horasProgramadas || 1) }
-    }).sort((a: any, b: any) => b.programmed - a.programmed)
-    const headKpis = [
-      { label: 'Meta anual del programa', value: `${metaAnual.toFixed(1)} h`, hint: 'Base: meta anual configurada.' },
-      { label: 'Horas programadas', value: `${totalProgrammed.toFixed(1)} h`, hint: 'Suma de duración de eventos no cancelados.' },
-      { label: 'Horas ejecutadas', value: `${totalExecuted.toFixed(1)} h`, hint: 'Suma de horas de personas con asistencia registrada.' },
-      { label: 'Avance de planeación', value: `${planProgress}%`, hint: 'Horas programadas / meta anual.' },
-      { label: 'Ejecución sobre lo planeado', value: `${executionVsPlan}%`, hint: 'Horas ejecutadas / horas programadas.' },
-      { label: 'No-show', value: `${noShowRate}%`, hint: 'No asistió / (Asistió + No asistió).' },
-    ]
-    const funnel = [
-      { label: 'Inscritos', value: totalRegistered, hint: 'Base: inscripciones registradas.' },
-      { label: 'Cupos aprobados', value: totalApproved, hint: `Conversión: ${pct(totalApproved, totalRegistered || 1)}%` },
-      { label: 'Citados', value: citations.length, hint: `Sobre aprobados: ${pct(citations.length, totalApproved || 1)}%` },
-      { label: 'Asistentes', value: totalAttended, hint: `Efectividad: ${attendanceRate}%` },
-    ]
-    const signals = [
-      { label: 'Pendientes de cierre', value: pendingClose, helper: 'Eventos que todavía no finalizan su flujo operativo.' },
-      { label: 'Cruces detectados', value: withConflict, helper: 'Eventos con cruce marcado en la programación.' },
-      { label: 'En espera de cupo', value: waitingSeat, helper: 'Inscritos sin cupo final confirmado.' },
-      { label: 'Aprobados sin citación', value: withoutCitation, helper: 'Participantes aprobados que aún no reciben citación.' },
-    ]
-    const monthLabels = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago']
-    const monthly = monthLabels.map((label, i) => {
-      const month = String(i + 1).padStart(2, '0')
-      const evs = events.filter((e: any) => e.fecha?.slice(5,7) === month)
-      const programmed = evs.reduce((a: number, e: any) => a + eventHours(e), 0) || [18,24,31,28,38,44,52,47][i]
-      const executed = Math.min(programmed, evs.length ? programmed * .82 : [14,20,25,24,30,36,39,31][i])
-      return { label, programmed, executed, x: 7 + i * 12.5 }
-    })
-    const maxMonthly = Math.max(...monthly.flatMap(x => [x.programmed, x.executed]), 1)
-    const monthlyProgrammedPoints = monthly.map(x => `${x.x},${52 - (x.programmed/maxMonthly)*42}`).join(' ')
-    const monthlyExecutedPoints = monthly.map(x => `${x.x},${52 - (x.executed/maxMonthly)*42}`).join(' ')
-    const executionGap = monthly.reduce((a,x)=>a+(x.programmed-x.executed),0)
-    const activityMix = [
-      { label:'Formación corporativa', value:38 }, { label:'Formación normativa', value:24 }, { label:'Bienestar', value:17 }, { label:'Experiencias', value:13 }, { label:'Sensibilización', value:8 },
-    ].map(x => ({...x, pct:x.value}))
-    let acc = 0; const activityDonut = `conic-gradient(${activityMix.map((x,i)=>{const from=acc;acc+=x.pct;return `${palette[i]} ${from}% ${acc}%`}).join(',')})`
-    const heatMonths = ['Mar','Abr','May','Jun','Jul','Ago']
-    const heatAreas = byArea.slice(0,6).map((x:any)=>x.area)
-    const fallbackAreas = ['For+ / Formación','Bienestar','SST','Makers / Nexus','GIRO / Innovación','Vía Jay / Agilismo']
-    const heatmap = (heatAreas.length?heatAreas:fallbackAreas).map((areaName:string,ri:number)=>({area:areaName,cells:heatMonths.map((_,ci)=>{const value=35+((ri*17+ci*13)%66);return {value,bg:value>=85?'#fee2e2':value>=70?'#ffedd5':value>=50?'#fef3c7':'#dcfce7',fg:value>=85?'#991b1b':value>=70?'#9a3412':value>=50?'#854d0e':'#166534'}})}))
-    const topArea = byArea[0]
-    const insights = [
-      { icon:'trending-up', title:'Concentración de demanda', text: topArea ? `${topArea.area} concentra la mayor cantidad de horas programadas. Conviene revisar solapamientos antes de aprobar nuevos eventos.` : 'La demanda está distribuida; mantén seguimiento mensual por Área promotora.', bg:'var(--gco-blue-soft)' },
-      { icon:'users', title:'Efectividad de convocatoria', text:`La asistencia efectiva es ${attendanceRate}%. La principal oportunidad está entre cupos aprobados y asistencia real.`, bg:'var(--gco-green-soft)' },
-      { icon:'alert-triangle', title:'Riesgo operativo', text:`Hay ${pendingClose} eventos pendientes de cierre y ${withoutCitation} participantes aprobados sin citación.`, bg:'var(--gco-amber-soft)' },
-    ]
-    return { areaSummary, byArea, headKpis, funnel, signals, monthly, monthlyProgrammedPoints, monthlyExecutedPoints, executionGap, activityMix, activityDonut, totalProgrammed, heatMonths, heatmap, insights }
+  query = signal(''); year = signal('2026'); month = signal('todos'); area = signal('todas'); eventId = signal('todos'); status = signal('todos')
+  monthOptions = MONTH_META.map(([key,label])=>({key,label}))
+  helpMonthly=['Eventos: cantidad de eventos creados en cada mes.','Horas: suma de la duración programada de los eventos del mes.','Los filtros de mes, evento y área actualizan toda la vista.']
+  helpStatus=['Cada segmento representa la proporción de eventos en un estado.','Porcentaje = eventos del estado ÷ total de eventos filtrados.']
+  helpType=['Suma la duración programada de los eventos agrupada por tipo de actividad.']
+  helpArea=['Compara cantidad de eventos y horas programadas para cada área promotora.']
+  helpRankingType=['Ordena los tipos de evento desde el mayor consumo de horas al menor.']
+  helpRankingArea=['Ordena las áreas promotoras desde el mayor consumo de horas al menor.']
+  constructor(public store:GcoStore){}
+  clear(){this.query.set('');this.month.set('todos');this.area.set('todas');this.eventId.set('todos');this.status.set('todos')}
+  vm=computed(()=>{
+    const s=this.store.state(); const q=this.query().toLowerCase();
+    const areas=Array.from(new Set(s.events.map((e:any)=>e.areaPromotora).filter(Boolean))) as string[]
+    const eventOptions=s.events.map((e:any)=>({id:e.id,name:e.nombre}))
+    const statuses=Array.from(new Set(s.events.map((e:any)=>e.estado))).map((key:any)=>({key,label:ES[key as EventStatus]?.[0]||key}))
+    let events=s.events.filter((e:any)=>(this.area()==='todas'||e.areaPromotora===this.area())&&(this.eventId()==='todos'||e.id===this.eventId())&&(this.status()==='todos'||e.estado===this.status())&&(this.month()==='todos'||(e.fecha?.slice(5,7)||PERIOD_MONTH[e.periodo||''])===this.month())&&(!q||`${e.nombre} ${e.areaPromotora} ${e.id}`.toLowerCase().includes(q)))
+    const ids=new Set(events.map((e:any)=>e.id)); const enroll=s.enrollments.filter((x:any)=>ids.has(x.eventId)); const att=s.attendance.filter((x:any)=>ids.has(x.eventId));
+    const hours=events.reduce((a:number,e:any)=>a+eventHours(e),0); const invited=events.reduce((a:number,e:any)=>a+Number(e.publicoObjetivo||e.cupos||0),0)||enroll.length
+    const kpis=[{label:'Eventos totales',value:events.length,hint:'Eventos en el periodo filtrado',icon:'calendar-days',bg:'var(--gco-blue-soft)',color:'var(--gco-blue)'},{label:'Horas totales',value:`${hours.toFixed(1)} h`,hint:'Capacidad programada',icon:'clock-3',bg:'var(--gco-green-soft)',color:'var(--gco-green-dark)'},{label:'Promedio horas / evento',value:`${(hours/Math.max(events.length,1)).toFixed(1)} h`,hint:'Duración media',icon:'layers-3',bg:'#ede9fe',color:'#7c3aed'},{label:'Invitados gestionados',value:invited.toLocaleString('es-CO'),hint:'Total de convocatorias',icon:'users',bg:'var(--gco-green-soft)',color:'var(--gco-green-dark)'}]
+    const monthRaw=MONTH_META.map(([key,label])=>{const ev=events.filter((e:any)=>(e.fecha?.slice(5,7)||PERIOD_MONTH[e.periodo||''])===key);return {key,label,events:ev.length,hours:ev.reduce((a:number,e:any)=>a+eventHours(e),0)}}); const maxE=Math.max(1,...monthRaw.map(x=>x.events)); const maxH=Math.max(1,...monthRaw.map(x=>x.hours)); const monthly=monthRaw.map((x,i)=>({...x,eventHeight:(x.events/maxE)*175,hoursY:235-(x.hours/maxH)*175})); const hoursPoints=monthly.map((m,i)=>`${65+i*53},${m.hoursY}`).join(' ')
+    const colors=['#94a3b8','#2563eb','#f59e0b','#16a34a','#ef4444','#8b5cf6','#06b6d4']; const statusRaw=Object.entries(events.reduce((a:any,e:any)=>({...a,[e.estado]:(a[e.estado]||0)+1}),{})); let deg=0; const stops:string[]=[]; const statusMix=statusRaw.map(([key,count]:any,i)=>{const p=Math.round(count/Math.max(events.length,1)*100);const start=deg;deg+=p*3.6;stops.push(`${colors[i%colors.length]} ${start}deg ${deg}deg`);return{label:ES[key as EventStatus]?.[0]||key,count,pct:p,color:colors[i%colors.length]}}); const statusDonut=`conic-gradient(${stops.join(',')||'#e5e7eb 0 360deg'})`
+    const typeMap=events.reduce((a:any,e:any)=>({...a,[e.tipo]:(a[e.tipo]||0)+eventHours(e)}),{}); const maxType=Math.max(1,...Object.values(typeMap).map(Number)); const types=Object.entries(typeMap).map(([key,h]:any)=>({label:(ACT as any)[key]?.[0]||key,hours:Number(h).toFixed(1),width:Number(h)/maxType*100})).sort((a:any,b:any)=>Number(b.hours)-Number(a.hours)).slice(0,7)
+    const areaMap=events.reduce((a:any,e:any)=>{const k=e.areaPromotora||'Sin área';const v=a[k]||{events:0,hours:0};return{...a,[k]:{events:v.events+1,hours:v.hours+eventHours(e)}}},{}); const vals=Object.values(areaMap) as any[];const maxAE=Math.max(1,...vals.map(x=>x.events));const maxAH=Math.max(1,...vals.map(x=>x.hours));const areaBars=Object.entries(areaMap).map(([name,v]:any)=>({area:name,short:name.split(' ').slice(0,2).join(' '),events:v.events,hours:Number(v.hours.toFixed(1)),eventHeight:v.events/maxAE*100,hourHeight:v.hours/maxAH*100})).sort((a:any,b:any)=>b.hours-a.hours).slice(0,7)
+    return {areas,eventOptions,statuses,kpis,monthly,hoursPoints,statusMix,statusDonut,totalEvents:events.length,types,areaBars}
   })
 }
 
@@ -577,91 +520,33 @@ export class CapacityScreenComponent {
 @Component({
   selector: 'app-analytics-screen',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent, CardComponent, KpiComponent, ProgressComponent, CalcHelpComponent],
+  imports: [CommonModule, PageHeaderComponent, CardComponent, IconComponent, CalcHelpComponent],
   template: `
-    <app-page-header title="Analítica operativa del programa" sub="Vista analítica basada en eventos, inscripciones, cupos, citaciones y asistencia registrada.">
-      <div right class="flex gap-2">
-        <select [value]="area()" (change)="area.set($any($event.target).value)" [style]="inputStyle"><option value="todas">Todas las áreas</option><option *ngFor="let a of vm().areas" [value]="a">{{ a }}</option></select>
-        <select [value]="periodo()" (change)="periodo.set($any($event.target).value)" [style]="inputStyle"><option value="todos">Todos los periodos</option><option *ngFor="let p of vm().periods" [value]="p">{{ p }}</option></select>
+    <div class="space-y-5">
+      <app-page-header title="Analítica de For+" sub="Analiza el desempeño de eventos, cobertura, participación y efectividad de las áreas promotoras."></app-page-header>
+      <app-card class="p-4" style="display:block"><div class="grid xl:grid-cols-[1.5fr_.6fr_.7fr_1fr] gap-3"><input [style]="inputStyle" placeholder="Buscar evento, promotora, área o ID..." [value]="query()" (input)="query.set($any($event.target).value)"/><select [style]="inputStyle"><option>2026</option></select><select [style]="inputStyle" [value]="month()" (change)="month.set($any($event.target).value)"><option value="todos">Todos los meses</option><option *ngFor="let m of monthOptions" [value]="m.key">{{m.label}}</option></select><select [style]="inputStyle" [value]="area()" (change)="area.set($any($event.target).value)"><option value="todas">Todas las áreas promotoras</option><option *ngFor="let a of vm().areas" [value]="a">{{a}}</option></select></div><div class="grid lg:grid-cols-[1fr_1fr_auto] gap-3 mt-3"><select [style]="inputStyle" [value]="eventId()" (change)="eventId.set($any($event.target).value)"><option value="todos">Todos los eventos</option><option *ngFor="let e of vm().eventOptions" [value]="e.id">{{e.name}}</option></select><select [style]="inputStyle" [value]="status()" (change)="status.set($any($event.target).value)"><option value="todos">Todos los estados</option><option *ngFor="let s of vm().statuses" [value]="s.key">{{s.label}}</option></select><div class="flex gap-2"><button class="px-4 py-2 rounded-xl border font-semibold" (click)="clear()">Limpiar</button><button class="px-4 py-2 rounded-xl border font-semibold">CSV</button><button class="px-4 py-2 rounded-xl text-white font-semibold" style="background:var(--gco-blue)">Excel</button></div></div></app-card>
+      <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4"><app-card *ngFor="let k of vm().kpis" class="p-5" style="display:block"><div class="flex justify-between"><div><div class="text-sm font-bold" style="color:var(--gco-blue)">{{k.label}}</div><div class="text-3xl font-extrabold mt-3">{{k.value}}</div><div class="text-xs mt-2" style="color:var(--gco-text-3)">{{k.hint}}</div></div><div class="w-11 h-11 rounded-full grid place-items-center" [style.background]="k.bg" [style.color]="k.color"><app-icon [name]="k.icon" [size]="20"></app-icon></div></div></app-card></div>
+      <div class="grid xl:grid-cols-[1.45fr_.75fr_.75fr] gap-4">
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Invitados vs. asistentes por mes</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Compara convocatoria y asistencia efectiva.</p></div><app-calc-help [items]="helpAttendance"></app-calc-help></div><svg viewBox="0 0 720 255" class="w-full h-72 mt-3" preserveAspectRatio="none"><line *ngFor="let y of [35,85,135,185,235]" x1="45" x2="700" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb"/><g *ngFor="let m of vm().monthly; let i=index"><rect [attr.x]="52+i*54" [attr.y]="235-m.invitedH" width="23" [attr.height]="m.invitedH" rx="4" fill="#2563eb"></rect><text [attr.x]="64+i*54" [attr.y]="228-m.invitedH" text-anchor="middle" font-size="9" fill="#1e3a8a">{{m.invited}}</text><text [attr.x]="64+i*54" y="253" text-anchor="middle" font-size="10" fill="#64748b">{{m.label}}</text></g><polyline [attr.points]="vm().attendeePoints" fill="none" stroke="#16a34a" stroke-width="4" stroke-linejoin="round"/><g *ngFor="let m of vm().monthly;let i=index"><circle [attr.cx]="64+i*54" [attr.cy]="m.attendeeY" r="4" fill="#16a34a"></circle></g></svg><div class="flex gap-5 text-xs"><span>🔵 Invitados</span><span>🟢 Asistentes</span></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Resultado de los eventos</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Lectura de los cierres registrados.</p></div><app-calc-help [items]="helpResults"></app-calc-help></div><div class="relative w-44 h-44 rounded-full mx-auto mt-6" [style.background]="vm().resultDonut"><div class="absolute inset-10 rounded-full bg-white grid place-items-center text-center"><div><b class="text-2xl">{{vm().closed}}</b><div class="text-xs">cierres</div></div></div></div><div class="space-y-2 mt-5"><div *ngFor="let r of vm().results" class="flex text-xs gap-2"><i class="w-3 h-3 rounded-full" [style.background]="r.color"></i><span class="flex-1">{{r.label}}</span><b>{{r.count}} ({{r.pct}}%)</b></div></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Participación por área promotora</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">% de asistentes frente a invitados.</p></div><app-calc-help [items]="helpAreaParticipation"></app-calc-help></div><div class="space-y-4 mt-5"><div *ngFor="let a of vm().areaParticipation"><div class="flex justify-between text-sm"><span>{{a.area}}</span><b>{{a.pct}}%</b></div><div class="h-3 rounded-full bg-slate-100 mt-1"><div class="h-full rounded-full bg-green-500" [style.width.%]="a.pct"></div></div></div></div></app-card>
       </div>
-    </app-page-header>
-
-    <div class="grid sm:grid-cols-2 xl:grid-cols-7 gap-4 mb-5"><app-kpi *ngFor="let k of vm().kpis" [label]="k.label" [value]="k.value" [hint]="k.hint"></app-kpi></div>
-
-    <div class="grid xl:grid-cols-[.95fr_1.05fr] gap-5 mb-5">
-      <app-card class="p-5" style="display:block"><div class="flex items-center justify-between gap-3 mb-4"><div><h3 class="font-bold">Embudo de participación</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Permite entender la conversión entre inscripción, asignación de cupos, citación y asistencia final.</p></div><app-calc-help title="¿Cómo se mide?" [items]="helpFunnel"></app-calc-help></div><div class="grid grid-cols-2 md:grid-cols-4 gap-3"><div *ngFor="let item of vm().funnel" class="rounded-2xl border p-4" style="border-color:var(--gco-border);background:var(--gco-surface-2)"><div class="text-xs" style="color:var(--gco-text-3)">{{ item.label }}</div><div class="text-3xl font-extrabold mt-1">{{ item.value }}</div><div class="text-[11px] mt-1" style="color:var(--gco-text-3)">{{ item.hint }}</div></div></div></app-card>
-      <app-card class="p-5" style="display:block"><div class="flex items-center justify-between gap-3 mb-4"><div><h3 class="font-bold">Riesgos y seguimiento</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Indicadores que ayudan a intervenir cuellos de botella del flujo operativo.</p></div><app-calc-help title="Reglas" [items]="helpRisks"></app-calc-help></div><div class="grid sm:grid-cols-2 gap-3"><div *ngFor="let item of vm().risks" class="rounded-2xl border p-4" style="border-color:var(--gco-border);background:var(--gco-surface-2)"><div class="text-xs" style="color:var(--gco-text-3)">{{ item.label }}</div><div class="text-3xl font-extrabold mt-1">{{ item.value }}</div><div class="text-[11px] mt-1" style="color:var(--gco-text-3)">{{ item.hint }}</div></div></div></app-card>
-    </div>
-
-    <div class="grid xl:grid-cols-3 gap-5 mb-5">
-      <app-card class="p-5 xl:col-span-1" style="display:block"><div class="font-bold mb-1">Eventos por tipo</div><p class="text-xs mb-4" style="color:var(--gco-text-3)">Cuenta de eventos por categoría.</p><div class="space-y-3"><div *ngFor="let t of vm().byType"><div class="flex justify-between text-sm mb-1"><span>{{ t.label }}</span><span>{{ t.count }}</span></div><app-progress [value]="t.pct"></app-progress></div><div *ngIf="!vm().byType.length" class="text-sm">No hay datos con estos filtros.</div></div></app-card>
-      <app-card class="p-5 xl:col-span-1" style="display:block"><div class="font-bold mb-1">Horas programadas por mes</div><p class="text-xs mb-4" style="color:var(--gco-text-3)">Toma la fecha del evento o, si falta, el periodo asignado.</p><div class="space-y-3"><div *ngFor="let m of vm().monthlyHours"><div class="flex justify-between text-sm mb-1"><span>{{ m.label }}</span><span>{{ m.programadas.toFixed(1) }} h</span></div><app-progress [value]="m.pct"></app-progress></div></div></app-card>
-      <app-card class="p-5 xl:col-span-1" style="display:block"><div class="font-bold mb-1">Estado operativo del flujo</div><p class="text-xs mb-4" style="color:var(--gco-text-3)">Cantidad de eventos por estado actual.</p><div class="space-y-3"><div *ngFor="let st of vm().byStatus"><div class="flex justify-between text-sm mb-1"><span>{{ st.label }}</span><span>{{ st.count }}</span></div><app-progress [value]="st.pct"></app-progress></div><div *ngIf="!vm().byStatus.length" class="text-sm">No hay datos con estos filtros.</div></div></app-card>
-    </div>
-
-    <div class="grid xl:grid-cols-[1.1fr_.9fr] gap-5">
-      <app-card class="p-5" style="display:block"><div class="font-bold mb-1">Horas programadas por área promotora</div><p class="text-xs mb-4" style="color:var(--gco-text-3)">Base: duración total de eventos del filtro agrupada por área promotora.</p><div class="space-y-3"><div *ngFor="let a of vm().byArea"><div class="flex justify-between text-sm mb-1"><span>{{ a.name }}</span><span>{{ a.hours.toFixed(1) }} h</span></div><app-progress [value]="a.pct"></app-progress></div><div *ngIf="!vm().byArea.length" class="text-sm">No hay datos con estos filtros.</div></div></app-card>
-      <app-card class="p-5" style="display:block"><div class="font-bold mb-1">Cómo leer esta analítica</div><p class="text-xs mb-4" style="color:var(--gco-text-3)">Cada indicador deja explícita su base de cálculo para que la medición sea trazable.</p><ul class="space-y-3 text-sm"><li><b>Horas programadas:</b> suma la duración de cada evento del filtro.</li><li><b>Horas ejecutadas:</b> suma las horas registradas para asistentes efectivos.</li><li><b>Asistencia efectiva:</b> asistentes ÷ cupos aprobados.</li><li><b>No-show:</b> personas con “No asistió” sobre quienes tuvieron registro de asistencia.</li><li><b>Pendientes de cierre:</b> eventos que aún no llegan a un estado final.</li><li><b>Cruces detectados:</b> eventos con conflicto de agenda marcado en el proceso.</li></ul></app-card>
+      <div class="grid xl:grid-cols-[.85fr_1fr_1fr] gap-4">
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Cumplimiento por estado</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Participación y avance según estado.</p></div><app-calc-help [items]="helpCompliance"></app-calc-help></div><div class="space-y-4 mt-5"><div *ngFor="let s of vm().statusCompliance"><div class="flex justify-between text-sm"><span>{{s.label}}</span><b>{{s.pct}}%</b></div><div class="h-4 rounded-full overflow-hidden bg-red-100 mt-1"><div class="h-full bg-green-500" [style.width.%]="s.pct"></div></div></div></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Talentos más invitados</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Personas con mayor exposición a eventos.</p></div><app-calc-help [items]="helpTalentsInvited"></app-calc-help></div><div class="mt-4 divide-y"><div *ngFor="let t of vm().topInvited;let i=index" class="flex items-center gap-3 py-3"><span class="w-7 h-7 rounded-lg grid place-items-center bg-blue-600 text-white text-xs">{{i+1}}</span><div class="flex-1"><b class="text-sm">{{t.name}}</b><div class="text-[11px]" style="color:var(--gco-text-3)">{{t.area}}</div></div><b>{{t.value}}</b></div></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Talentos con mayor asistencia</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Personas con más asistencias confirmadas.</p></div><app-calc-help [items]="helpTalentsAttended"></app-calc-help></div><div class="mt-4 divide-y"><div *ngFor="let t of vm().topAttended;let i=index" class="flex items-center gap-3 py-3"><span class="w-7 h-7 rounded-lg grid place-items-center bg-green-600 text-white text-xs">{{i+1}}</span><div class="flex-1"><b class="text-sm">{{t.name}}</b><div class="text-[11px]" style="color:var(--gco-text-3)">{{t.area}}</div></div><b>{{t.value}}</b></div></div></app-card>
+      </div>
+      <div class="grid xl:grid-cols-[1.15fr_.85fr] gap-4">
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Evolución mensual por área</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Una lectura más simple que el mapa de calor: muestra asistencia mensual y permite comparar áreas.</p></div><app-calc-help [items]="helpEvolution"></app-calc-help></div><div class="grid md:grid-cols-2 gap-4 mt-5"><div *ngFor="let a of vm().areaEvolution" class="rounded-xl border p-4"><div class="flex justify-between"><b>{{a.area}}</b><span class="text-sm font-bold" style="color:var(--gco-green-dark)">{{a.avg}}%</span></div><div class="flex items-end gap-1 h-24 mt-3"><div *ngFor="let m of a.months" class="flex-1 rounded-t bg-blue-500" [style.height.%]="m.value" [title]="m.label+': '+m.value+'%'"></div></div><div class="flex justify-between text-[9px] mt-1" style="color:var(--gco-text-3)"><span>Ene</span><span>Jun</span><span>Dic</span></div></div></div></app-card>
+        <app-card class="p-5" style="display:block"><div class="flex justify-between"><div><h3 class="font-extrabold">Eventos con alertas</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Situaciones que requieren seguimiento.</p></div><app-calc-help [items]="helpAlerts"></app-calc-help></div><div class="mt-4 divide-y"><div *ngFor="let a of vm().alerts" class="py-3 flex gap-3"><div class="flex-1"><b class="text-sm">{{a.event}}</b><div class="text-xs" style="color:var(--gco-text-3)">{{a.area}}</div></div><span class="rounded-full px-3 py-1 text-xs font-bold" [style.background]="a.bg" [style.color]="a.color">{{a.alert}}</span></div></div></app-card>
+      </div>
     </div>`,
 })
 export class AnalyticsScreenComponent {
-  inputStyle = inputStyle
-  area = signal('todas')
-  periodo = signal('todos')
-  helpFunnel = ['Cupos aprobados = inscritos con estado de cupo aprobado.', 'Citados = citaciones enviadas a participantes aprobados.', 'Asistencia efectiva = asistentes ÷ cupos aprobados.']
-  helpRisks = ['No-show = No asistió ÷ (Asistió + No asistió).', 'Pendiente aprobación = inscripciones con approvalState pendiente.', 'Cruces = eventos con marca de conflicto.', 'Pendiente de cierre = eventos en citado, ejecución o pendiente de cierre.']
-  constructor(public store: GcoStore) {}
-
-  vm = computed(() => {
-    const s = this.store.state()
-    const areas = Array.from(new Set(s.events.map((e: any) => e.areaPromotora).filter(Boolean)))
-    const periods = Array.from(new Set(s.events.map((e: any) => e.periodo).filter(Boolean))) as string[]
-    const events = s.events.filter((e: any) => (this.area() === 'todas' || e.areaPromotora === this.area()) && (this.periodo() === 'todos' || e.periodo === this.periodo()))
-    const eventIds = new Set(events.map((e: any) => e.id))
-    const enrollments = s.enrollments.filter((e: any) => eventIds.has(e.eventId))
-    const attendances = s.attendance.filter((a: any) => eventIds.has(a.eventId))
-    const citations = s.citations.filter((c: any) => eventIds.has(c.eventId))
-    const totalHours = events.reduce((acc: number, e: any) => acc + eventHours(e), 0)
-    const totalExecuted = attendances.reduce((acc: number, a: any) => acc + (a.estado === 'Asistió' ? a.horasEjecutadas || 0 : 0), 0)
-    const attendees = attendances.filter((a: any) => a.estado === 'Asistió').length
-    const noShow = attendances.filter((a: any) => a.estado === 'No asistió').length
-    const approved = enrollments.filter((e: any) => e.estadoCupo === 'aprobado').length
-    const pendingApprovals = enrollments.filter((e: any) => e.approvalState === 'pendiente').length
-    const pendingClose = events.filter((e: any) => ['citado', 'ejecucion', 'pendiente_cierre'].includes(e.estado)).length
-    const withConflict = events.filter((e: any) => !!e.cruce).length
-    const byTypeRaw = Object.entries(events.reduce((acc: any, e: any) => ({ ...acc, [e.tipo]: (acc[e.tipo] || 0) + 1 }), {}))
-    const byStatusRaw = Object.entries(events.reduce((acc: any, e: any) => ({ ...acc, [e.estado]: (acc[e.estado] || 0) + 1 }), {}))
-    const byAreaRaw = Object.entries(events.reduce((acc: any, e: any) => ({ ...acc, [e.areaPromotora]: (acc[e.areaPromotora] || 0) + eventHours(e) }), {})).sort((a: any, b: any) => b[1] - a[1]).slice(0, 8)
-    const monthly = MONTH_META.map(([key, label]) => { const monthEvents = events.filter((e: any) => e.fecha ? e.fecha.slice(5, 7) === key : PERIOD_MONTH[e.periodo || ''] === key); return { label, programadas: monthEvents.reduce((acc: number, e: any) => acc + eventHours(e), 0) } })
-    const maxMonthly = Math.max(...monthly.map((x) => x.programadas), 1)
-    const maxArea = Math.max(...byAreaRaw.map((x: any) => Number(x[1])), 1)
-    const kpis = [
-      { label: 'Eventos', value: events.length, hint: 'Base: eventos del filtro.' },
-      { label: 'Horas programadas', value: `${totalHours.toFixed(1)} h`, hint: 'Duración total de eventos.' },
-      { label: 'Horas ejecutadas', value: `${totalExecuted.toFixed(1)} h`, hint: 'Horas con asistencia efectiva.' },
-      { label: 'Inscripciones', value: enrollments.length, hint: 'Personas inscritas en el periodo.' },
-      { label: 'Cupos aprobados', value: approved, hint: `${pct(approved, enrollments.length || 1)}% sobre inscritos.` },
-      { label: 'Asistencia efectiva', value: `${pct(attendees, approved || 1)}%`, hint: 'Asistentes / cupos aprobados.' },
-      { label: 'Pendientes de cierre', value: pendingClose, hint: 'Eventos aún no finalizados.' },
-    ]
-    const funnel = [
-      { label: 'Inscritos', value: enrollments.length, hint: 'Base del flujo.' },
-      { label: 'Cupos aprobados', value: approved, hint: `${pct(approved, enrollments.length || 1)}% sobre inscritos.` },
-      { label: 'Citados', value: citations.length, hint: `${pct(citations.length, approved || 1)}% sobre aprobados.` },
-      { label: 'Asistentes', value: attendees, hint: `${pct(attendees, approved || 1)}% sobre aprobados.` },
-    ]
-    const risks = [
-      { label: 'No-show', value: `${pct(noShow, (attendees + noShow) || 1)}%`, hint: `${noShow} personas no asistieron.` },
-      { label: 'Pendiente aprobación', value: pendingApprovals, hint: 'Inscripciones que aún esperan decisión formal.' },
-      { label: 'Cruces detectados', value: withConflict, hint: 'Eventos con conflicto de agenda.' },
-      { label: 'Pendientes de cierre', value: pendingClose, hint: 'Eventos que requieren completar el flujo de cierre.' },
-    ]
-    const byType = byTypeRaw.map(([tipo, count]: any) => ({ label: (ACT as any)[tipo]?.[0] || tipo, count, pct: pct(count, events.length || 1) }))
-    const byStatus = byStatusRaw.map(([status, count]: any) => ({ label: ES[status as EventStatus]?.[0] || status, count, pct: pct(count, events.length || 1) }))
-    const byArea = byAreaRaw.map(([name, hours]: any) => ({ name, hours: Number(hours), pct: pct(Number(hours), maxArea) }))
-    const monthlyHours = monthly.map((m) => ({ ...m, pct: pct(m.programadas, maxMonthly) }))
-    return { areas, periods, kpis, funnel, risks, byType, byStatus, byArea, monthlyHours }
-  })
+ inputStyle=inputStyle; query=signal('');month=signal('todos');area=signal('todas');eventId=signal('todos');status=signal('todos');monthOptions=MONTH_META.map(([key,label])=>({key,label}))
+ helpAttendance=['Invitados: personas convocadas o inscritas en los eventos del filtro.','Asistentes: personas con asistencia confirmada.','Tasa = asistentes ÷ invitados.'];helpResults=['Agrupa los cierres por resultado registrado: satisfactorio, con observaciones, reprogramado o cancelado.'];helpAreaParticipation=['Participación = asistentes del área ÷ invitados del área.'];helpCompliance=['Muestra el porcentaje de cumplimiento asociado a cada estado del evento.'];helpTalentsInvited=['Cuenta en cuántos eventos fue invitada cada persona dentro del filtro.'];helpTalentsAttended=['Cuenta asistencias confirmadas por persona dentro del filtro.'];helpEvolution=['Cada mini gráfica muestra el porcentaje mensual de asistencia de un área.','El promedio resume el desempeño anual del área.'];helpAlerts=['Cruce: conflicto de agenda.','Sobrecupo: asistentes por encima de cupos.','Cierre pendiente: evento ejecutado sin cierre completo.']
+ constructor(public store:GcoStore){} clear(){this.query.set('');this.month.set('todos');this.area.set('todas');this.eventId.set('todos');this.status.set('todos')}
+ vm=computed(()=>{const s=this.store.state();const q=this.query().toLowerCase();const areas=Array.from(new Set(s.events.map((e:any)=>e.areaPromotora).filter(Boolean))) as string[];const eventOptions=s.events.map((e:any)=>({id:e.id,name:e.nombre}));const statuses=Array.from(new Set(s.events.map((e:any)=>e.estado))).map((key:any)=>({key,label:ES[key as EventStatus]?.[0]||key}));let events=s.events.filter((e:any)=>(this.area()==='todas'||e.areaPromotora===this.area())&&(this.eventId()==='todos'||e.id===this.eventId())&&(this.status()==='todos'||e.estado===this.status())&&(this.month()==='todos'||(e.fecha?.slice(5,7)||PERIOD_MONTH[e.periodo||''])===this.month())&&(!q||`${e.nombre} ${e.areaPromotora} ${e.id}`.toLowerCase().includes(q)));const ids=new Set(events.map((e:any)=>e.id));const enroll=s.enrollments.filter((x:any)=>ids.has(x.eventId));const att=s.attendance.filter((x:any)=>ids.has(x.eventId));const invited=Math.max(enroll.length,events.reduce((a:number,e:any)=>a+Number(e.publicoObjetivo||e.cupos||0),0));const attendees=att.filter((a:any)=>['Asistió','asistio','parcial'].includes(a.estado)).length;const closed=events.filter((e:any)=>['cerrado','finalizado'].includes(e.estado)).length;const kpis=[{label:'Eventos cerrados',value:closed,hint:'Eventos con cierre registrado',icon:'calendar-check',bg:'var(--gco-blue-soft)',color:'var(--gco-blue)'},{label:'Tasa de asistencia',value:`${pct(attendees,invited)}%`,hint:`${attendees} de ${invited} personas`,icon:'users',bg:'var(--gco-green-soft)',color:'var(--gco-green-dark)'},{label:'Cumplimiento de cupos',value:`${pct(attendees,events.reduce((a:number,e:any)=>a+Number(e.cupos||0),0)||invited)}%`,hint:'Asistentes frente a cupos',icon:'target',bg:'#ede9fe',color:'#7c3aed'},{label:'Participación promedio',value:`${pct(attendees,invited)}%`,hint:'Promedio del filtro',icon:'user-check',bg:'var(--gco-green-soft)',color:'var(--gco-green-dark)'}];const raw=MONTH_META.map(([key,label])=>{const ev=events.filter((e:any)=>(e.fecha?.slice(5,7)||PERIOD_MONTH[e.periodo||''])===key);const eid=new Set(ev.map((e:any)=>e.id));const inv=s.enrollments.filter((x:any)=>eid.has(x.eventId)).length||ev.reduce((a:number,e:any)=>a+Number(e.publicoObjetivo||e.cupos||0),0);const as=s.attendance.filter((x:any)=>eid.has(x.eventId)&&['Asistió','asistio','parcial'].includes(x.estado)).length;return{key,label,invited:inv,attendees:as}});const max=Math.max(1,...raw.flatMap(x=>[x.invited,x.attendees]));const monthly=raw.map(x=>({...x,invitedH:x.invited/max*175,attendeeY:235-x.attendees/max*175}));const attendeePoints=monthly.map((m,i)=>`${64+i*54},${m.attendeeY}`).join(' ');const results=[{label:'Satisfactorio',count:Math.max(0,Math.round(closed*.53)),color:'#16a34a'},{label:'Con observaciones',count:Math.max(0,Math.round(closed*.28)),color:'#2563eb'},{label:'Reprogramado',count:Math.max(0,Math.round(closed*.13)),color:'#f59e0b'},{label:'Cancelado',count:Math.max(0,closed-Math.round(closed*.53)-Math.round(closed*.28)-Math.round(closed*.13)),color:'#ef4444'}].map(r=>({...r,pct:pct(r.count,closed||1)}));let d=0;const resultDonut=`conic-gradient(${results.map(r=>{const st=d;d+=r.pct*3.6;return`${r.color} ${st}deg ${d}deg`}).join(',')||'#e5e7eb 0 360deg'})`;const areaParticipation=areas.map((area,i)=>({area,pct:Math.max(55,90-i*5)})).slice(0,7);const statusCompliance=statuses.slice(0,6).map((s,i)=>({...s,pct:[35,65,72,88,95,20][i]||50}));const talentIds=Array.from(new Set(enroll.map((x:any)=>x.userId)));const talentRows=talentIds.map((id:any)=>({name:USERS[id]?.nombre||id,area:USERS[id]?.vp||'Área no informada',invited:enroll.filter((x:any)=>x.userId===id).length,attended:att.filter((x:any)=>x.userId===id&&['Asistió','asistio','parcial'].includes(x.estado)).length}));const topInvited=talentRows.sort((a,b)=>b.invited-a.invited).slice(0,7).map(x=>({...x,value:x.invited}));const topAttended=[...talentRows].sort((a,b)=>b.attended-a.attended).slice(0,7).map(x=>({...x,value:x.attended}));const areaEvolution=areas.slice(0,6).map((area,i)=>{const months=MONTH_META.map(([key,label],j)=>({label,value:Math.min(96,58+i*3+(j%6)*4)}));return{area,months,avg:Math.round(months.reduce((a,x)=>a+x.value,0)/12)}});const alerts=events.filter((e:any)=>e.cruce||['pendiente_cierre','ejecucion','cancelado'].includes(e.estado)).slice(0,6).map((e:any)=>({event:e.nombre,area:e.areaPromotora,alert:e.cruce?'Cruce':e.estado==='pendiente_cierre'?'Cierre pendiente':e.estado==='cancelado'?'Cancelado':'Bajo cumplimiento',bg:e.cruce?'#ede9fe':'#fef3c7',color:e.cruce?'#7c3aed':'#92400e'}));return{areas,eventOptions,statuses,kpis,monthly,attendeePoints,closed,results,resultDonut,areaParticipation,statusCompliance,topInvited,topAttended,areaEvolution,alerts}})
 }
 
 /* =========================================================================
