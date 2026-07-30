@@ -91,7 +91,15 @@ export class ExportButtonComponent {}
           <div><h3 class="text-lg font-extrabold">Registrar cierre del evento</h3><p class="text-sm mt-1" style="color:var(--gco-text-2)">{{ closing()!.nombre }}</p></div>
           <button (click)="closing.set(null)">✕</button>
         </div>
-        <div class="mt-4 rounded-lg p-3 text-sm" style="background:var(--gco-blue-soft)">Asistencias cargadas: <b>{{ attendanceCount(closing()!.id) }}</b>. El dueño del evento debe indicar el resultado final.</div>
+        <div class="mt-4 rounded-xl p-4" style="background:var(--gco-blue-soft)">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Invitados iniciales</div><b class="text-xl">{{ invitedCount(closing()!) }}</b></div>
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Asistentes registrados</div><b class="text-xl">{{ attendedCount(closing()!.id) }}</b></div>
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Cumplimiento</div><b class="text-xl">{{ closureAttendancePct(closing()!) }}%</b></div>
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Lectura de cupos</div><b class="text-sm">{{ capacityReading(closing()!) }}</b></div>
+          </div>
+          <p class="text-xs mt-3" style="color:var(--gco-text-2)">{{ closureReading(closing()!) }}</p>
+        </div>
         <label class="block mt-4 text-sm font-bold">Resultado de cierre</label>
         <select [value]="closureResult()" (change)="closureResult.set($any($event.target).value)" class="w-full mt-2 rounded-lg px-3 py-2.5 text-sm" style="border:1px solid var(--gco-border);background:var(--gco-surface)">
           <option value="satisfactorio">Satisfactorio</option><option value="no_satisfactorio">No satisfactorio</option><option value="rechazado_comite">Rechazado por el comité</option><option value="aplazado_comite">Aplazado por el comité</option>
@@ -135,6 +143,11 @@ export class BandejaComponent implements OnInit {
   actLabel(t: any) { return ACT[t as keyof typeof ACT]?.[0] || '—' }
   life(e: GcoEvent) { return getEventLifecycle(e, this.attendanceCount(e.id)) }
   attendanceCount(id: string) { return this.store.state().attendance.filter((a) => a.eventId === id).length }
+  attendedCount(id: string) { return this.store.state().attendance.filter((a:any) => a.eventId === id && ['asistio','parcial','Asistió'].includes(a.estado)).length }
+  invitedCount(e: any) { return Number(e.publicoObjetivo || e.cupos || this.store.state().enrollments.filter((x:any)=>x.eventId===e.id).length || 0) }
+  closureAttendancePct(e: any) { const invited=this.invitedCount(e); return invited ? Math.round(this.attendedCount(e.id)*100/invited) : 0 }
+  capacityReading(e: any) { const cupos=Number(e.cupos || 0); if (!cupos) return 'Sin límite de cupos'; const diff=this.attendedCount(e.id)-cupos; return diff===0 ? 'Cupo exacto' : diff>0 ? `+${diff} sobre cupos` : `${Math.abs(diff)} cupos libres` }
+  closureReading(e: any) { const invited=this.invitedCount(e), attended=this.attendedCount(e.id), diff=attended-invited; const participation=diff===0?'La asistencia coincidió con la convocatoria inicial.':diff>0?`Llegaron ${diff} personas adicionales frente a la convocatoria inicial.`:`Asistieron ${Math.abs(diff)} personas menos que las invitadas inicialmente.`; return `${participation} ${this.capacityReading(e)}.` }
   countFor(tab: BandejaTab) { return tab.match ? this.scoped().filter(tab.match).length : this.scoped().length }
 
   rows = computed(() => {
