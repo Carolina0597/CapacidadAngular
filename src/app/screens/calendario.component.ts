@@ -68,6 +68,7 @@ const MANAGEMENT_STATE_THEME: Record<string, Theme> = {
   devuelto: { bg: '#fff7d6', border: '#f2c94c', fg: '#9a6700' },
   rechazado: { bg: '#fde8ec', border: '#f1a5b2', fg: '#b4233f' },
   priorizado_otro_periodo: { bg: '#f3e8ff', border: '#c4a3e8', fg: '#7e22ce' },
+  reprogramado: { bg: '#f3e8ff', border: '#c4a3e8', fg: '#7e22ce' },
   aprobado: { bg: '#e8f7ec', border: '#9fd2aa', fg: '#247a35' },
   publicado: { bg: '#e8f7ec', border: '#9fd2aa', fg: '#247a35' },
   inscripciones_abiertas: { bg: '#e5f8f0', border: '#83d4b4', fg: '#087f5b' },
@@ -211,14 +212,16 @@ function itemFromEvent(event: GcoEvent, index: number, visibleMonth: Date): Cale
       </ng-template>
 
       <app-card *ngIf="filtersOpen()" class="p-4 mb-5 fade" style="display:block">
-        <div class="grid grid-cols-1 md:grid-cols-[1fr_220px_220px_auto] gap-3 items-end">
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-[1.2fr_190px_190px_210px_230px_auto] gap-3 items-end">
           <label class="block">
             <span class="block text-xs font-semibold mb-1.5">Buscar</span>
             <span class="relative block"><app-icon name="search" [size]="15" class="absolute left-3 top-1/2 -translate-y-1/2" style="color:var(--gco-text-3)" /><input class="in pl-9" [value]="search()" (input)="search.set($any($event.target).value)" placeholder="Evento o área" /></span>
           </label>
           <label class="block"><span class="block text-xs font-semibold mb-1.5">Tipo</span><select class="in" [value]="type()" (change)="type.set($any($event.target).value)"><option value="todos">Todos</option><option *ngFor="let e of actEntries" [value]="e[0]">{{ e[1][0] }}</option></select></label>
           <label class="block"><span class="block text-xs font-semibold mb-1.5">Modalidad</span><select class="in" [value]="modality()" (change)="modality.set($any($event.target).value)"><option value="todas">Todas</option><option value="virtual">Virtual</option><option value="presencial">Presencial</option><option value="híbrida">Híbrida</option></select></label>
-          <button (click)="search.set(''); type.set('todos'); modality.set('todas')" class="fx inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold bg-white" style="border-color:var(--gco-border-strong)"><app-icon name="x" [size]="15" /> Limpiar</button>
+          <label class="block"><span class="block text-xs font-semibold mb-1.5">Estado del evento</span><select class="in" [value]="status()" (change)="status.set($any($event.target).value)"><option value="todos">Todos los estados</option><option *ngFor="let st of statusOptions()" [value]="st.key">{{ st.label }}</option></select></label>
+          <label class="block"><span class="block text-xs font-semibold mb-1.5">Área promotora</span><select class="in" [value]="promoterArea()" (change)="promoterArea.set($any($event.target).value)"><option value="todas">Todas las áreas promotoras</option><option *ngFor="let a of promoterAreas()" [value]="a">{{ a }}</option></select></label>
+          <button (click)="search.set(''); type.set('todos'); modality.set('todas'); status.set('todos'); promoterArea.set('todas')" class="fx inline-flex items-center justify-center gap-2 rounded-[10px] border px-4 py-2.5 text-sm font-semibold bg-white" style="border-color:var(--gco-border-strong)"><app-icon name="x" [size]="15" /> Limpiar</button>
         </div>
       </app-card>
 
@@ -349,6 +352,8 @@ export class CalendarioComponent {
   search = signal('')
   type = signal('todos')
   modality = signal('todas')
+  status = signal('todos')
+  promoterArea = signal('todas')
   selected = signal<CalendarItem | null>(null)
   selectedSessions = signal<string[]>([])
   feedback = signal('')
@@ -370,6 +375,8 @@ export class CalendarioComponent {
   })
   enrollments = computed(() => this.store.state().enrollments)
   attendance = computed(() => this.store.state().attendance)
+  statusOptions = computed(() => { const seen=new Map<string,string>(); this.events().forEach((e:any)=>{ const l=getEventLifecycle(e, this.attendance().filter((a:any)=>a.eventId===e.id).length); seen.set(l.key, l.subestado ? `${l.principal} · ${l.subestado}` : l.principal) }); return [...seen].map(([key,label])=>({key,label})) })
+  promoterAreas = computed(() => [...new Set(this.events().map((e:any)=>e.areaPromotora || e.area).filter(Boolean))].sort())
 
   items = computed(() => this.events().map((e, i) => itemFromEvent(e, i, this.anchor())))
   filtered = computed(() =>
@@ -378,7 +385,9 @@ export class CalendarioComponent {
       return (
         (!this.search() || haystack.includes(this.search().toLowerCase())) &&
         (this.type() === 'todos' || item.type === this.type()) &&
-        (this.modality() === 'todas' || item.modality.toLowerCase().includes(this.modality()))
+        (this.modality() === 'todas' || item.modality.toLowerCase().includes(this.modality())) &&
+        (this.status() === 'todos' || getEventLifecycle(this.events().find((e:any)=>e.id===item.id)!, this.attendance().filter((a:any)=>a.eventId===item.id).length).key === this.status()) &&
+        (this.promoterArea() === 'todas' || ((this.events().find((e:any)=>e.id===item.id) as any)?.areaPromotora || item.area) === this.promoterArea())
       )
     }),
   )
@@ -429,12 +438,18 @@ export class CalendarioComponent {
   legend = computed(() => {
     if (this.isManagement()) {
       return [
+        { label: 'Borrador', ...MANAGEMENT_STATE_THEME['borrador'] },
         { label: 'En revisión', ...MANAGEMENT_STATE_THEME['en_revision'] },
+        { label: 'Devuelto para ajustes', ...MANAGEMENT_STATE_THEME['devuelto'] },
+        { label: 'Aplazado', ...MANAGEMENT_STATE_THEME['reprogramado'] },
+        { label: 'Aprobado / publicado', ...MANAGEMENT_STATE_THEME['aprobado'] },
         { label: 'En inscripción', ...MANAGEMENT_STATE_THEME['inscripciones_abiertas'] },
+        { label: 'Inscripciones cerradas', ...MANAGEMENT_STATE_THEME['inscripciones_cerradas'] },
         { label: 'Pendiente de ejecución', ...MANAGEMENT_STATE_THEME['cupos_asignados'] },
         { label: 'Pendiente de cierre', ...MANAGEMENT_STATE_THEME['pendiente_cierre'] },
         { label: 'Cerrado', ...MANAGEMENT_STATE_THEME['cerrado'] },
-        { label: 'Rechazado / cancelado', ...MANAGEMENT_STATE_THEME['rechazado'] },
+        { label: 'Rechazado', ...MANAGEMENT_STATE_THEME['rechazado'] },
+        { label: 'Cancelado', ...MANAGEMENT_STATE_THEME['cancelado'] },
       ]
     }
     return [

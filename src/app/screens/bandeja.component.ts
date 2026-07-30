@@ -36,11 +36,17 @@ export class ExportButtonComponent {}
       </button>
     </div>
 
-    <div class="flex items-center gap-2 mb-4">
-      <div class="flex items-center gap-2 rounded-[10px] px-3 py-2 flex-1 max-w-md" style="background:var(--gco-surface);border:1px solid var(--gco-border)">
+    <div class="grid md:grid-cols-[minmax(260px,1fr)_220px_240px] items-center gap-2 mb-4">
+      <div class="flex items-center gap-2 rounded-[10px] px-3 py-2 max-w-md" style="background:var(--gco-surface);border:1px solid var(--gco-border)">
         <app-icon name="search" [size]="16" style="color:var(--gco-text-3)"></app-icon>
         <input [value]="q()" (input)="q.set($any($event.target).value)" placeholder="Buscar por nombre, código o área…" class="flex-1 bg-transparent outline-none text-sm" style="color:var(--gco-text)" />
       </div>
+      <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)" class="rounded-[10px] px-3 py-2 text-sm" style="background:white;border:1px solid var(--gco-border)">
+        <option value="todos">Todos los estados</option><option *ngFor="let x of statusOptions()" [value]="x.key">{{ x.label }}</option>
+      </select>
+      <select [value]="promoterFilter()" (change)="promoterFilter.set($any($event.target).value)" class="rounded-[10px] px-3 py-2 text-sm" style="background:white;border:1px solid var(--gco-border)">
+        <option value="todas">Todas las áreas promotoras</option><option *ngFor="let a of promoterOptions()" [value]="a">{{ a }}</option>
+      </select>
     </div>
 
     <section style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-1)">
@@ -85,7 +91,15 @@ export class ExportButtonComponent {}
           <div><h3 class="text-lg font-extrabold">Registrar cierre del evento</h3><p class="text-sm mt-1" style="color:var(--gco-text-2)">{{ closing()!.nombre }}</p></div>
           <button (click)="closing.set(null)">✕</button>
         </div>
-        <div class="mt-4 rounded-lg p-3 text-sm" style="background:var(--gco-blue-soft)">Asistencias cargadas: <b>{{ attendanceCount(closing()!.id) }}</b>. El dueño del evento debe indicar el resultado final.</div>
+        <div class="mt-4 rounded-xl p-4" style="background:var(--gco-blue-soft)">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Invitados iniciales</div><b class="text-xl">{{ invitedCount(closing()!) }}</b></div>
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Asistentes registrados</div><b class="text-xl">{{ attendedCount(closing()!.id) }}</b></div>
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Cumplimiento</div><b class="text-xl">{{ closureAttendancePct(closing()!) }}%</b></div>
+            <div><div class="text-[11px]" style="color:var(--gco-text-3)">Lectura de cupos</div><b class="text-sm">{{ capacityReading(closing()!) }}</b></div>
+          </div>
+          <p class="text-xs mt-3" style="color:var(--gco-text-2)">{{ closureReading(closing()!) }}</p>
+        </div>
         <label class="block mt-4 text-sm font-bold">Resultado de cierre</label>
         <select [value]="closureResult()" (change)="closureResult.set($any($event.target).value)" class="w-full mt-2 rounded-lg px-3 py-2.5 text-sm" style="border:1px solid var(--gco-border);background:var(--gco-surface)">
           <option value="satisfactorio">Satisfactorio</option><option value="no_satisfactorio">No satisfactorio</option><option value="rechazado_comite">Rechazado por el comité</option><option value="aplazado_comite">Aplazado por el comité</option>
@@ -109,6 +123,8 @@ export class BandejaComponent implements OnInit {
   nextAction = NEXT_ACTION
   active = signal('todos')
   q = signal('')
+  statusFilter = signal('todos')
+  promoterFilter = signal('todas')
   closing = signal<GcoEvent | null>(null)
   closureResult = signal<EventClosureResult>('satisfactorio')
   closureComment = signal('')
@@ -122,14 +138,23 @@ export class BandejaComponent implements OnInit {
 
   private events = computed(() => this.store.state().events)
   private scoped = computed(() => (this.filter ? this.events().filter(this.filter) : this.events()))
+  promoterOptions = computed(() => [...new Set(this.scoped().map((e:any) => e.areaPromotora || e.area).filter(Boolean))].sort())
+  statusOptions = computed(() => { const seen = new Map<string,string>(); this.scoped().forEach((e:any) => { const l=this.life(e); seen.set(l.key, l.subestado ? `${l.principal} · ${l.subestado}` : l.principal) }); return [...seen].map(([key,label]) => ({key,label})) })
   actLabel(t: any) { return ACT[t as keyof typeof ACT]?.[0] || '—' }
   life(e: GcoEvent) { return getEventLifecycle(e, this.attendanceCount(e.id)) }
   attendanceCount(id: string) { return this.store.state().attendance.filter((a) => a.eventId === id).length }
+  attendedCount(id: string) { return this.store.state().attendance.filter((a:any) => a.eventId === id && ['asistio','parcial','Asistió'].includes(a.estado)).length }
+  invitedCount(e: any) { return Number(e.publicoObjetivo || e.cupos || this.store.state().enrollments.filter((x:any)=>x.eventId===e.id).length || 0) }
+  closureAttendancePct(e: any) { const invited=this.invitedCount(e); return invited ? Math.round(this.attendedCount(e.id)*100/invited) : 0 }
+  capacityReading(e: any) { const cupos=Number(e.cupos || 0); if (!cupos) return 'Sin límite de cupos'; const diff=this.attendedCount(e.id)-cupos; return diff===0 ? 'Cupo exacto' : diff>0 ? `+${diff} sobre cupos` : `${Math.abs(diff)} cupos libres` }
+  closureReading(e: any) { const invited=this.invitedCount(e), attended=this.attendedCount(e.id), diff=attended-invited; const participation=diff===0?'La asistencia coincidió con la convocatoria inicial.':diff>0?`Llegaron ${diff} personas adicionales frente a la convocatoria inicial.`:`Asistieron ${Math.abs(diff)} personas menos que las invitadas inicialmente.`; return `${participation} ${this.capacityReading(e)}.` }
   countFor(tab: BandejaTab) { return tab.match ? this.scoped().filter(tab.match).length : this.scoped().length }
 
   rows = computed(() => {
     const tab = this.tabs.find((t) => t.key === this.active())
     let list = tab?.match ? this.scoped().filter(tab.match) : this.scoped()
+    if (this.statusFilter() !== 'todos') list = list.filter((e:any) => this.life(e).key === this.statusFilter())
+    if (this.promoterFilter() !== 'todas') list = list.filter((e:any) => (e.areaPromotora || e.area) === this.promoterFilter())
     const needle = this.q().trim().toLowerCase()
     if (needle) list = list.filter((e) => e.nombre.toLowerCase().includes(needle) || e.id.toLowerCase().includes(needle) || e.area.toLowerCase().includes(needle))
     return list

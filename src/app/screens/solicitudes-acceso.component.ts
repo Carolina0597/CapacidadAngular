@@ -14,16 +14,28 @@ const roleLabel = (code: string) => (code === 'for_plus' ? 'Administrador For+' 
   standalone: true,
   imports: [CommonModule, IconComponent, PageHeaderComponent, CardComponent, BtnComponent, BtnSoftComponent, ChipComponent, LabelComponent, ModalComponent, SelectComponent, StatusChipComponent, TextAreaComponent],
   template: `
-    <app-page-header title="Accesos y roles" sub="Aprueba solicitudes y administra en el mismo lugar los accesos vigentes."></app-page-header>
+    <app-page-header title="Accesos, roles y Áreas promotoras" sub="Aprueba solicitudes, administra permisos y mantiene el catálogo de Áreas promotoras."></app-page-header>
     <div *ngIf="toast()" class="mb-4 p-3 rounded-xl flex gap-2" style="background:var(--gco-green-soft);color:var(--gco-green-dark)"><app-icon name="check-circle-2" [size]="17"></app-icon>{{ toast() }}</div>
 
     <div class="flex gap-2 mb-4 flex-wrap">
       <button (click)="tab.set('pendientes')" class="px-4 py-2 rounded-full text-sm font-bold" [style.background]="tab()==='pendientes'?'var(--gco-navy)':'white'" [style.color]="tab()==='pendientes'?'white':'var(--gco-text-2)'" style="border:1px solid var(--gco-border)">Solicitudes por decidir · {{ pending().length }}</button>
       <button (click)="tab.set('vigentes')" class="px-4 py-2 rounded-full text-sm font-bold" [style.background]="tab()==='vigentes'?'var(--gco-navy)':'white'" [style.color]="tab()==='vigentes'?'white':'var(--gco-text-2)'" style="border:1px solid var(--gco-border)">Accesos vigentes · {{ grantRows().length }}</button>
+      <button (click)="tab.set('areas')" class="px-4 py-2 rounded-full text-sm font-bold" [style.background]="tab()==='areas'?'var(--gco-navy)':'white'" [style.color]="tab()==='areas'?'white':'var(--gco-text-2)'" style="border:1px solid var(--gco-border)">Áreas promotoras · {{ promoterAreas().length }}</button>
       <button (click)="tab.set('historial')" class="px-4 py-2 rounded-full text-sm font-bold" [style.background]="tab()==='historial'?'var(--gco-navy)':'white'" [style.color]="tab()==='historial'?'white':'var(--gco-text-2)'" style="border:1px solid var(--gco-border)">Historial · {{ historic().length }}</button>
     </div>
 
     <div class="flex items-center gap-2 rounded-xl px-3 py-2 mb-4 max-w-md" style="background:white;border:1px solid var(--gco-border)"><app-icon name="search" [size]="16"></app-icon><input [value]="q()" (input)="q.set($any($event.target).value)" class="outline-none flex-1 text-sm" placeholder="Buscar persona o comunidad" /></div>
+
+    <div *ngIf="tab()==='pendientes'" class="grid md:grid-cols-2 gap-3 mb-4">
+      <app-card class="p-4" style="display:block"><div class="flex justify-between gap-2"><div><div class="text-xs uppercase">Ejemplo pendiente</div><b>Crear Área promotora · Academia Comercial</b></div><app-status-chip [map]="AS" k="enviada"></app-status-chip></div><p class="text-xs mt-2">Descripción: centralizar formaciones de ventas. Persona gestora: Laura Roldán.</p></app-card>
+      <app-card class="p-4" style="display:block"><div class="flex justify-between gap-2"><div><div class="text-xs uppercase">Ejemplo realizado</div><b>Crear Área promotora · Cultura y Liderazgo</b></div><app-status-chip [map]="AS" k="aprobada"></app-status-chip></div><p class="text-xs mt-2">Aprobada por For+. Ya está disponible en el catálogo y en Crear evento.</p></app-card>
+    </div>
+
+    <app-card *ngIf="tab()==='areas'" class="p-5" style="display:block">
+      <div class="flex flex-wrap justify-between gap-3 mb-4"><div><h3 class="font-extrabold">Catálogo de Áreas promotoras</h3><p class="text-xs mt-1">For+ puede crear, editar, desactivar o reactivar áreas. Los cambios alimentan Solicitar acceso y Crear evento.</p></div><button (click)="showNewArea.set(!showNewArea())" class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)">+ Crear nueva</button></div>
+      <div *ngIf="showNewArea()" class="grid md:grid-cols-3 gap-3 rounded-xl p-4 mb-4" style="background:var(--gco-surface-2)"><input class="in" placeholder="Nombre del área" [value]="newAreaName()" (input)="newAreaName.set($any($event.target).value)"/><input class="in" placeholder="Descripción"/><button (click)="addArea()" class="rounded-lg font-bold text-white" style="background:var(--gco-green)">Guardar área</button></div>
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th class="p-3 text-left">Área promotora</th><th class="p-3 text-left">Descripción</th><th class="p-3 text-left">Estado</th><th class="p-3 text-left">Acciones</th></tr></thead><tbody><tr *ngFor="let a of promoterAreas(); let i=index" class="border-t"><td class="p-3 font-bold"><input *ngIf="editingArea()===i" class="in" [value]="a.name" (input)="renameArea(i,$any($event.target).value)"/><span *ngIf="editingArea()!==i">{{ a.name }}</span></td><td class="p-3">{{ a.desc }}</td><td class="p-3"><span class="rounded-full px-2 py-1 text-xs" [style.background]="a.active?'var(--gco-green-soft)':'var(--gco-surface-2)'">{{ a.active ? 'Activa' : 'Inactiva' }}</span></td><td class="p-3"><button (click)="editingArea.set(editingArea()===i?null:i)" class="font-bold mr-3">{{ editingArea()===i?'Guardar':'Editar' }}</button><button (click)="toggleArea(i)" class="font-bold" [style.color]="a.active?'var(--gco-red)':'var(--gco-green-dark)'">{{ a.active?'Desactivar':'Activar' }}</button></td></tr></tbody></table></div>
+    </app-card>
 
     <app-card *ngIf="tab()==='vigentes'" class="overflow-x-auto" style="display:block">
       <table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th class="p-3 text-left" *ngFor="let h of ['Persona','Comunidad','Rol','Vigencia','Acciones']">{{ h }}</th></tr></thead>
@@ -73,7 +85,16 @@ const roleLabel = (code: string) => (code === 'for_plus' ? 'Administrador For+' 
 export class SolicitudesAccesoComponent {
   AS = AS
   roleOptions = ROLE_OPTIONS
-  tab = signal<'pendientes' | 'vigentes' | 'historial'>('pendientes')
+  tab = signal<'pendientes' | 'vigentes' | 'historial' | 'areas'>('pendientes')
+  promoterAreas = signal([
+    {name:'For+ / Formación',desc:'Formación corporativa y desarrollo',active:true},
+    {name:'Bienestar',desc:'Experiencias de bienestar',active:true},
+    {name:'Makers / Nexus',desc:'Comunidades técnicas y de innovación',active:true},
+    {name:'Cultura y Liderazgo',desc:'Cultura, liderazgo y conversaciones',active:true},
+  ])
+  showNewArea = signal(false)
+  newAreaName = signal('')
+  editingArea = signal<number|null>(null)
   q = signal('')
   detail = signal<AccessRequest | null>(null)
   role = signal('Área promotora')
@@ -89,10 +110,13 @@ export class SolicitudesAccesoComponent {
   grantRows = computed(() => Object.entries(this.grants()).flatMap(([name, items]) => items.map((g) => ({ name, ...g }))))
   rows = computed(() => {
     const needle = this.q().toLowerCase()
-    return (this.tab() === 'pendientes' ? this.pending() : this.historic()).filter((r) => !needle || `${r.solicitante} ${r.comunidad}`.toLowerCase().includes(needle))
+    return (this.tab() === 'pendientes' ? this.pending() : this.tab() === 'historial' ? this.historic() : []).filter((r) => !needle || `${r.solicitante} ${r.comunidad}`.toLowerCase().includes(needle))
   })
   detailFields = computed(() => { const d = this.detail(); return d ? [['Correo', d.correo], ['Cargo', d.cargo], ['Área', d.area], ['Vicepresidencia', d.vp], ['Comunidad solicitada', d.comunidad], ['Responsable', d.responsable]] as [string, any][] : [] })
 
+  addArea() { const n=this.newAreaName().trim(); if(!n)return; this.promoterAreas.update(xs=>[...xs,{name:n,desc:'Nueva Área promotora creada por For+',active:true}]); this.newAreaName.set(''); this.showNewArea.set(false); this.flash('Área promotora creada y agregada al catálogo.') }
+  toggleArea(i:number) { this.promoterAreas.update(xs=>xs.map((x,j)=>j===i?{...x,active:!x.active}:x)) }
+  renameArea(i:number,v:string) { this.promoterAreas.update(xs=>xs.map((x,j)=>j===i?{...x,name:v}:x)) }
   roleLabelOf = roleLabel
   isPending(r: AccessRequest) { return ['enviada', 'revision'].includes(r.estado) }
   changeRole(g: any, v: string) { this.store.changeGrantRole(g.name, g.reqId, roleCode(v), this.actor()) }

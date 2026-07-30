@@ -1,8 +1,9 @@
 import { Component, EventEmitter, Input, Output, signal } from '@angular/core'
 import { CommonModule } from '@angular/common'
+import { FormsModule } from '@angular/forms'
 import { ACT, AREAS, CARGOS_DIRECTORIO, PEOPLE, USERS } from '../core/domain'
 import {
-  detectConflicts, hoursBetween, newSession, horasPersona, missingForSend,
+  detectConflicts, hoursBetween, newSession, horasPersona, missingForSend, PRIORIDADES,
   saturacionPct, targetPopulation, totalDuration,
 } from '../core/event-form'
 import type { Errors, EventModel, FormSession, PersonRow } from '../core/event-form'
@@ -16,7 +17,7 @@ type Patch = Partial<EventModel>
 @Component({
   selector: 'ef-basic-info',
   standalone: true,
-  imports: [CommonModule, ...EF_FIELDS],
+  imports: [CommonModule, FormsModule, ...EF_FIELDS],
   template: `
     <div class="space-y-5">
       <ef-field label="Nombre del evento o espacio" [required]="true" [error]="errors['nombre']">
@@ -39,7 +40,9 @@ type Patch = Partial<EventModel>
       <ef-field *ngIf="m.tipo === 'otras'" label="¿Cuál es el otro tipo de actividad?" [required]="true" [error]="errors['tipoOtro']">
         <ef-text [value]="m.tipoOtro" (valueChange)="patch.emit({ tipoOtro: $event })" placeholder="Escribe el tipo de actividad" [error]="!!errors['tipoOtro']" />
       </ef-field>
-      <div *ngIf="priority()" class="rounded-xl p-3 text-sm" style="background:var(--gco-green-soft);color:var(--gco-green-dark)"><b>Prioridad calculada:</b> {{ priority() }}. Se deriva del tipo de actividad y no requiere otra pregunta.</div>
+      <ef-field *ngIf="m.tipo === 'otras'" label="Prioridad" [required]="true" hint="Para la categoría Otras debes definir manualmente la prioridad.">
+        <ef-select-input [value]="m.prioridad" (valueChange)="patch.emit({ prioridad: $event })" [options]="prioridades" />
+      </ef-field>
       <ef-field label="Descripción del evento o espacio" [required]="true" [error]="errors['descripcion']" hint="¿De qué se trata y qué temas impacta?">
         <ef-textarea [value]="m.descripcion" (valueChange)="patch.emit({ descripcion: $event, temas: $event })" [rows]="5" placeholder="Describe brevemente el evento y los temas que impacta." [error]="!!errors['descripcion']" />
       </ef-field>
@@ -54,9 +57,10 @@ export class EfBasicInfoComponent {
   siNo = [{ value: 'si', label: 'Sí' }, { value: 'no', label: 'No' }]
   tipoOptions = Object.entries(ACT).map(([value, [label, p]]) => ({ value, label, desc: `Prioridad automática: ${p}` }))
   areaValues = () => [this.m.areaPrincipal, ...this.m.areasAdicionales].filter(Boolean)
-  priority = () => (this.m.tipo ? (ACT as any)[this.m.tipo][1] : '')
+  prioridades = PRIORIDADES
   setTipo(v: string) {
-    this.patch.emit({ tipo: v as any, tipoOtro: v === 'otras' ? this.m.tipoOtro : '', prioridad: v ? (ACT as any)[v][1] : '' })
+    const suggested = v ? (ACT as any)[v][1] : ''
+    this.patch.emit({ tipo: v as any, tipoOtro: v === 'otras' ? this.m.tipoOtro : '', prioridad: v === 'otras' ? this.m.prioridad : suggested })
   }
 }
 
@@ -73,13 +77,41 @@ export class EfBasicInfoComponent {
       <ef-field label="Público" [required]="true" [error]="errors['scopes']" hint="Define a quiénes se invitará.">
         <ef-radio-cards [value]="m.scopes[0] || ''" (valueChange)="setScope($event)" [options]="scopeOpts" [cols]="2" />
       </ef-field>
-      <ef-field *ngIf="m.scopes.includes('areas')" label="Áreas invitadas">
+      <ef-field *ngIf="m.scopes.includes('areas')" label="Departamentos o áreas específicas" hint="Lista proveniente del Directorio Activo simulado.">
         <ef-chip-select [values]="m.areasImpactadas" (valuesChange)="patch.emit({ areasImpactadas: $event })" [options]="areas" />
       </ef-field>
-      <ef-field *ngIf="m.scopes.includes('cargos')" label="Cargos invitados" hint="Lista proveniente del Directorio Activo simulado.">
+      <ef-field *ngIf="m.scopes.includes('cargos')" label="Roles o cargos" hint="Lista proveniente del Directorio Activo simulado.">
         <ef-chip-select [values]="m.cargos" (valuesChange)="patch.emit({ cargos: $event })" [options]="cargos" />
       </ef-field>
       <ef-people-selector *ngIf="m.scopes.includes('personas')" [m]="m" (patch)="patch.emit($event)" />
+      <div *ngIf="!m.requiereInscripcion && validPeople().length > 0" class="rounded-xl p-4 space-y-4" style="background:var(--gco-blue-soft);border:1px solid var(--gco-border)">
+        <div><b class="text-sm">Permisos para invitados definidos</b><p class="text-xs mt-1">Como el evento no requiere inscripción, aquí aparecen las personas seleccionadas en Público. Puedes agruparlas por área o cargo y enviar cada grupo al líder o aprobador que corresponda. Los correos se enviarán después de que For+ apruebe el evento.</p></div>
+        <ef-field label="¿Requieres aprobación para algunas de estas personas?"><ef-radio-cards [value]="m.requiereAprobacionInvitados ? 'si' : 'no'" (valueChange)="patch.emit({ requiereAprobacionInvitados: $event === 'si' })" [options]="siNo" /></ef-field>
+        <ng-container *ngIf="m.requiereAprobacionInvitados">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <ef-field label="Filtrar por área"><select class="in" [(ngModel)]="approvalArea"><option value="todas">Todas</option><option *ngFor="let a of approvalAreas()" [value]="a">{{ a }}</option></select></ef-field>
+            <ef-field label="Filtrar por cargo"><select class="in" [(ngModel)]="approvalCargo"><option value="todos">Todos</option><option *ngFor="let c of approvalCargos()" [value]="c">{{ c }}</option></select></ef-field>
+          </div>
+          <ef-field label="Selecciona las personas del grupo">
+            <div class="grid sm:grid-cols-2 gap-2">
+              <label *ngFor="let p of filteredPeople()" class="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm">
+                <input type="checkbox" [checked]="(m.personasAprobacionCorreos || []).includes(p.correo)" (change)="toggleApproval(p.correo, $any($event.target).checked)" />
+                <span><b>{{ p.nombre }}</b><span class="block text-xs">{{ p.cargo || 'Cargo no informado' }} · {{ p.area || 'Área no informada' }}</span></span>
+              </label>
+            </div>
+          </ef-field>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <ef-field label="Correo del líder o aprobador" [error]="errors['correoAprobadorInvitados']"><ef-text [value]="m.correoAprobadorInvitados" (valueChange)="patch.emit({ correoAprobadorInvitados: $event })" placeholder="aprobador@sistecredito.com" /></ef-field>
+            <ef-field label="Nombre del grupo"><ef-text [value]="groupName" (valueChange)="groupName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
+          </div>
+          <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="m.instruccionesAprobacionInvitados" (valueChange)="patch.emit({ instruccionesAprobacionInvitados: $event })" /></ef-field>
+          <button type="button" class="px-3 py-2 rounded-lg text-sm font-bold bg-white border" (click)="addApprovalGroup()">+ Agregar grupo de aprobación</button>
+          <div *ngIf="approvalGroups.length" class="space-y-2">
+            <div *ngFor="let g of approvalGroups; let i=index" class="rounded-lg bg-white border p-3 text-xs flex justify-between gap-3"><div><b>{{ g.name }}</b><div class="mt-1">{{ g.count }} persona(s) · {{ g.email }}</div></div><button type="button" (click)="approvalGroups.splice(i,1)">Eliminar</button></div>
+          </div>
+        </ng-container>
+      </div>
+
     </div>`,
 })
 export class EfAudienceComponent {
@@ -95,6 +127,24 @@ export class EfAudienceComponent {
     { value: 'personas', label: 'Personas específicas' },
     { value: 'cargos', label: 'Cargos' },
   ]
+  approvalArea = 'todas'
+  approvalCargo = 'todos'
+  groupName = ''
+  approvalGroups: {name:string; count:number; email:string}[] = []
+  validPeople = () => this.m.personas.filter((p) => p.valido)
+  approvalAreas = () => [...new Set(this.validPeople().map((p:any) => p.area).filter(Boolean))].sort()
+  approvalCargos = () => [...new Set(this.validPeople().map((p:any) => p.cargo).filter(Boolean))].sort()
+  filteredPeople = () => this.validPeople().filter((p:any) => (this.approvalArea === 'todas' || p.area === this.approvalArea) && (this.approvalCargo === 'todos' || p.cargo === this.approvalCargo))
+  addApprovalGroup() {
+    const count = (this.m.personasAprobacionCorreos || []).length
+    if (!count || !this.m.correoAprobadorInvitados) return
+    this.approvalGroups.push({ name: this.groupName || `Grupo ${this.approvalGroups.length + 1}`, count, email: this.m.correoAprobadorInvitados })
+    this.groupName = ''
+  }
+  toggleApproval(correo: string, checked: boolean) {
+    const cur = this.m.personasAprobacionCorreos || []
+    this.patch.emit({ personasAprobacionCorreos: checked ? [...cur, correo] : cur.filter((x) => x !== correo) })
+  }
   setModalidad(v: string) {
     this.patch.emit({ modalidad: v, sesiones: this.m.sesiones.map((s) => ({ ...s, modalidad: v })) })
   }
@@ -113,6 +163,7 @@ export class EfAudienceComponent {
       <div><div class="font-bold text-sm flex items-center gap-2"><app-icon name="user-plus" [size]="16" /> Seleccionar personas</div><p class="text-xs mt-1" style="color:var(--gco-text-3)">Puedes buscarlas en el Directorio Activo o adjuntar un Excel/CSV con los correos.</p></div>
       <ef-field label="Directorio Activo"><ef-chip-select [values]="selected()" (valuesChange)="selected.set($event)" [options]="people" /></ef-field>
       <div class="flex flex-wrap gap-2">
+        <button type="button" (click)="downloadTemplate()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-border);background:white"><app-icon name="download" [size]="14" /> Descargar plantilla Excel base</button>
         <button type="button" (click)="addDirectory()" [disabled]="!selected().length" class="px-3 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-50" style="background:var(--gco-green)">Agregar seleccionados</button>
         <button type="button" (click)="fileRef.click()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-border);background:white"><app-icon name="upload" [size]="14" /> Adjuntar Excel/CSV</button>
         <input #fileRef class="hidden" type="file" accept=".xlsx,.xls,.csv,.txt" (change)="onFile($event)" />
@@ -139,6 +190,15 @@ export class EfPeopleSelectorComponent {
   valid = () => this.m.personas.filter((p) => p.valido)
   invalid = () => this.m.personas.filter((p) => !p.valido)
 
+  downloadTemplate() {
+    const xml = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Personas"><Table><Column ss:Width="260"/><Row><Cell><Data ss:Type="String">Correo</Data></Cell></Row><Row><Cell><Data ss:Type="String"></Data></Cell></Row></Table></Worksheet></Workbook>`
+    const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' })
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(blob)
+    a.download = 'Plantilla_personas_evento.xls'
+    a.click()
+    URL.revokeObjectURL(a.href)
+  }
   emailFor(name: string) {
     const user = Object.values(USERS).find((u) => u.nombre === name)
     if (user) return user.correo
@@ -224,10 +284,10 @@ function EfPeopleSelectorRef() {
         </div>
       </div>
       <button *ngIf="multi()" type="button" (click)="addSession()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-green);color:var(--gco-green-dark)"><app-icon name="plus" [size]="14" /> Agregar sesión</button>
-      <div *ngIf="conflicts().length" class="rounded-xl p-3" style="background:var(--gco-amber-soft)">
-        <div class="flex gap-2 text-sm font-bold"><app-icon name="alert-triangle" [size]="16" /> Se detectaron {{ conflicts().length }} conflictos de agenda</div>
-        <p class="text-xs mt-1">Revisa los eventos ya agendados y la disponibilidad de las personas invitadas.</p>
-        <ul class="mt-2 text-xs space-y-1"><li *ngFor="let c of conflicts()">• {{ c.detalle }}</li></ul>
+      <div *ngIf="conflicts().length" class="rounded-xl p-4" style="background:var(--gco-red-soft);border:1px solid #fecaca">
+        <div class="flex gap-2 text-sm font-extrabold" style="color:var(--gco-red)"><app-icon name="alert-triangle" [size]="17" /> Se detectaron {{ conflicts().length }} cruces en la programación</div>
+        <p class="text-xs mt-1">Antes de continuar, revisa quién presenta el cruce, con cuál evento y si su participación es obligatoria o corresponde a una inscripción.</p>
+        <div class="mt-3 grid gap-2"><div *ngFor="let c of conflicts()" class="rounded-lg bg-white p-3 text-xs" style="border:1px solid #fecaca"><b>{{ c.sesion }}</b><div class="mt-1">{{ c.detalle }}</div></div></div>
         <ef-toggle [checked]="m.crossAccepted" (checkedChange)="patch.emit({ crossAccepted: $event })" label="Continuar de todas formas" />
         <ef-textarea *ngIf="m.crossAccepted" [value]="m.crossJustification" (valueChange)="patch.emit({ crossJustification: $event })" placeholder="Justifica por qué se mantiene el horario" />
       </div>
@@ -267,7 +327,7 @@ export class EfScheduleComponent {
 @Component({
   selector: 'ef-capacity',
   standalone: true,
-  imports: [CommonModule, ...EF_FIELDS],
+  imports: [CommonModule, FormsModule, ...EF_FIELDS],
   template: `
     <div class="space-y-5">
       <ef-grid>
@@ -275,23 +335,6 @@ export class EfScheduleComponent {
         <ef-field *ngIf="m.requiereCupos" label="Cantidad de cupos disponibles" [required]="true" [error]="errors['cuposTotales']"><ef-text type="number" [value]="m.cuposTotales" (valueChange)="patch.emit({ cuposTotales: $event })" /></ef-field>
       </ef-grid>
       <ef-field label="¿Requiere inscripción?"><ef-radio-cards [value]="m.requiereInscripcion ? 'si' : 'no'" (valueChange)="patch.emit({ requiereInscripcion: $event === 'si' })" [options]="siNo" /></ef-field>
-
-      <div *ngIf="!m.requiereInscripcion && validPeople().length > 0" class="rounded-xl p-4 space-y-3" style="background:var(--gco-blue-soft);border:1px solid var(--gco-border)">
-        <div><b class="text-sm">Aprobación opcional para invitados definidos</b><p class="text-xs mt-1">Aplica cuando el evento no requiere inscripción y ya seleccionaste las personas invitadas. La solicitud y el correo se enviarán únicamente después de que For+ apruebe el evento.</p></div>
-        <ef-field label="¿Requieres aprobación para algunas de estas personas?"><ef-radio-cards [value]="m.requiereAprobacionInvitados ? 'si' : 'no'" (valueChange)="patch.emit({ requiereAprobacionInvitados: $event === 'si' })" [options]="siNo" /></ef-field>
-        <ng-container *ngIf="m.requiereAprobacionInvitados">
-          <ef-field label="¿Para cuáles personas se solicitará aprobación?">
-            <div class="space-y-2">
-              <label *ngFor="let p of validPeople()" class="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm">
-                <input type="checkbox" [checked]="(m.personasAprobacionCorreos || []).includes(p.correo)" (change)="toggleApproval(p.correo, $any($event.target).checked)" />
-                <span><b>{{ p.nombre }}</b><span class="block text-xs">{{ p.correo }}</span></span>
-              </label>
-            </div>
-          </ef-field>
-          <ef-field label="Correo de la persona aprobadora" [error]="errors['correoAprobadorInvitados']"><ef-text [value]="m.correoAprobadorInvitados" (valueChange)="patch.emit({ correoAprobadorInvitados: $event })" placeholder="aprobador@sistecredito.com" /></ef-field>
-          <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="m.instruccionesAprobacionInvitados" (valueChange)="patch.emit({ instruccionesAprobacionInvitados: $event })" /></ef-field>
-        </ng-container>
-      </div>
 
       <div class="rounded-xl p-4" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
         <b class="text-sm">Correos que genera este flujo</b>
@@ -301,12 +344,6 @@ export class EfScheduleComponent {
           <li *ngIf="!m.requiereInscripcion && m.requiereAprobacionInvitados">• Después de la aprobación de For+: solicitud formal al correo aprobador de las personas seleccionadas.</li>
         </ul>
       </div>
-
-      <ef-field label="Lugar o plataforma" [required]="true" [error]="errors['lugarPlataforma']"><ef-radio-cards [value]="m.lugarPlataforma" (valueChange)="patch.emit({ lugarPlataforma: $event })" [options]="lugarOpts" [cols]="2" /></ef-field>
-      <ef-field *ngIf="m.lugarPlataforma === 'Auditorios compañía'" label="Auditorio"><ef-text [value]="m.auditorio" (valueChange)="patch.emit({ auditorio: $event })" /></ef-field>
-      <ef-field *ngIf="m.lugarPlataforma === 'Plataforma For+'" label="Enlace"><ef-text [value]="m.enlace" (valueChange)="patch.emit({ enlace: $event })" placeholder="https://..." /></ef-field>
-      <ef-field *ngIf="m.lugarPlataforma === 'Zonas restaurativas (pisos)'" label="Piso o zona"><ef-text [value]="m.sede" (valueChange)="patch.emit({ sede: $event })" /></ef-field>
-      <ef-field *ngIf="m.lugarPlataforma === 'Fuera de la compañía'" label="Dirección"><ef-text [value]="m.direccionExterna" (valueChange)="patch.emit({ direccionExterna: $event })" /></ef-field>
 
       <ef-field label="¿Requieres apoyo en la gestión de parte de For+?"><ef-radio-cards [value]="m.apoyoForPlus ? 'si' : 'no'" (valueChange)="patch.emit({ apoyoForPlus: $event === 'si' })" [options]="siNo" /></ef-field>
       <ef-field *ngIf="m.apoyoForPlus" label="Describe el apoyo requerido"><ef-textarea [value]="m.tipoApoyo" (valueChange)="patch.emit({ tipoApoyo: $event })" /></ef-field>
@@ -323,12 +360,6 @@ export class EfCapacityComponent {
   @Input() errors: Errors = {}
   @Output() patch = new EventEmitter<Patch>()
   siNo = [{ value: 'si', label: 'Sí' }, { value: 'no', label: 'No' }]
-  lugarOpts = ['Auditorios compañía', 'Plataforma For+', 'Zonas restaurativas (pisos)', 'Fuera de la compañía'].map((x) => ({ value: x, label: x }))
-  validPeople = () => this.m.personas.filter((p) => p.valido)
-  toggleApproval(correo: string, checked: boolean) {
-    const cur = this.m.personasAprobacionCorreos || []
-    this.patch.emit({ personasAprobacionCorreos: checked ? [...cur, correo] : cur.filter((x) => x !== correo) })
-  }
   onPieza(ev: Event) {
     const f = (ev.target as HTMLInputElement).files?.[0]
     if (!f) return
