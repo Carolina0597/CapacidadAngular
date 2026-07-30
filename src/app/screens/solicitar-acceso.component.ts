@@ -5,7 +5,6 @@ import { PageHeaderComponent, CardComponent, BtnComponent, LabelComponent, TextI
 import { AS, AREAS, PEOPLE } from '../core/domain'
 import { GcoStore, sel } from '../core/store'
 
-const TIPOS = ['Formación', 'Sensibilización', 'Experiencias', 'Asesorías', 'Otro']
 const REQUEST_TYPES = [
   { value: 'rol_existente', label: 'Solicitar rol en un Área promotora existente', help: 'Permite gestionar eventos y consultar información de un área ya aprobada.' },
   { value: 'crear_area', label: 'Crear una nueva Área promotora', help: 'For+ revisará el propósito, responsable y alcance antes de incorporarla al catálogo.' },
@@ -52,9 +51,6 @@ const REQUEST_TYPES = [
         <div><app-label [required]="true">Descripción del Área promotora</app-label><app-text-area [value]="otraDescripcion()" (valueChange)="otraDescripcion.set($event)" placeholder="Describe su propósito, alcance, público y tipos de eventos que gestionará"></app-text-area></div>
         <div class="rounded-lg p-3 text-xs" style="background:white;border:1px solid var(--gco-border)"><b>Al aprobarse:</b> el nombre se incorporará automáticamente al catálogo de Áreas promotoras, al formulario de creación de eventos y a los filtros de consulta.</div>
       </div>
-
-      <div><app-label>Tipo de espacios</app-label><div class="flex flex-wrap gap-2 mt-2"><button *ngFor="let t of tipos" (click)="toggle(t)" class="px-3 py-2 rounded-lg text-xs font-semibold" style="border:1px solid var(--gco-border)" [style.background]="selectedTipos().includes(t)?'var(--gco-green-soft)':'white'">{{ t }}</button></div></div>
-      <div><app-label [required]="true">Responsable que respalda</app-label><app-text-input [value]="responsable()" (valueChange)="responsable.set($event)"></app-text-input></div>
       <div><app-label [required]="true">Justificación</app-label><app-text-area [value]="justificacion()" (valueChange)="justificacion.set($event)" placeholder="Explica por qué necesitas crear o gestionar esta Área promotora"></app-text-area></div>
       <div class="flex justify-end"><app-btn icon="send" (clicked)="send()">Enviar solicitud</app-btn></div>
     </app-card>
@@ -68,19 +64,16 @@ const REQUEST_TYPES = [
 })
 export class SolicitarAccesoComponent {
   AS = AS
-  tipos = TIPOS
   requestTypes = REQUEST_TYPES
   areas = AREAS
   people = PEOPLE
   tab = signal<'nueva' | 'estado'>('nueva')
   ok = signal('')
-  selectedTipos = signal<string[]>([])
   requestType = signal<'rol_existente' | 'crear_area'>('rol_existente')
 
   constructor(private store: GcoStore) {
     const u = sel.user(this.store.state())
     this.comunidad.set(AREAS.includes(u.area) ? u.area : '')
-    this.responsable.set(u.lider || '')
     this.gestor.set(u.nombre)
   }
   user = computed(() => sel.user(this.store.state()))
@@ -89,17 +82,5 @@ export class SolicitarAccesoComponent {
   otraNombre = signal('')
   otraDescripcion = signal('')
   gestor = signal('')
-  responsable = signal('')
   justificacion = signal('')
-
-  toggle(t: string) { this.selectedTipos.update((v) => (v.includes(t) ? v.filter((x) => x !== t) : [...v, t])) }
-  send() {
-    const nueva = this.requestType() === 'crear_area'
-    const comunidadFinal = nueva ? this.otraNombre().trim() : this.comunidad().trim()
-    if (!comunidadFinal || (nueva && (!this.otraDescripcion().trim() || !this.gestor())) || !this.responsable().trim() || !this.justificacion().trim()) return
-    const u = this.user()
-    this.store.createAccessRequest({ id: '', solicitante: u.nombre, correo: u.correo, cargo: u.cargo, area: u.area, vp: u.vp, comunidad: comunidadFinal, tipos: this.selectedTipos(), roles: ['area_promotora'], responsable: this.responsable(), fechaInicio: '', vigencia: 'Definida por For+', justificacion: this.justificacion(), observaciones: nueva ? 'Nueva Área promotora pendiente de validación e incorporación al catálogo.' : '', adjuntos: [], descripcionAreaPromotora: nueva ? this.otraDescripcion().trim() : '', tipoSolicitud: this.requestType(), personaGestora: nueva ? this.gestor() : u.nombre } as any, u.nombre, false)
-    this.ok.set('Solicitud enviada. For+ revisará el acceso y, si es una nueva Área promotora, actualizará el catálogo al aprobarla.')
-    this.tab.set('estado')
-  }
 }

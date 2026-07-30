@@ -8,7 +8,7 @@ export const NAV: NavGroup[] = [
   { group: 'Principal', items: [
     { key: 'miCapacidad', label: 'Mi capacidad', icon: 'gauge', href: '/capacidad', roles: R.colaborador | R.lider | R.area_promotora },
     { key: 'agenda', label: 'Agenda de eventos', icon: 'compass', href: '/agenda-de-eventos', roles: R.colaborador },
-    { key: 'calendario', label: 'Calendario', icon: 'calendar-days', href: '/calendario', roles: R.lider | R.area_promotora | R.for_plus },
+    { key: 'calendario', label: 'Calendario', icon: 'calendar-days', href: '/calendario', roles: R.colaborador | R.lider | R.area_promotora | R.for_plus },
   ] },
   { group: 'Gestión', items: [
     { key: 'gestion', label: 'Gestión de eventos', icon: 'inbox', href: '/gestion-de-eventos', roles: R.for_plus },

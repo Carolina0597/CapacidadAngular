@@ -251,7 +251,7 @@ export class HistoricalTrendComponent {
       <app-card class="p-5" style="display:block">
         <h3 class="font-extrabold text-lg">¿En qué uso mi capacidad?</h3>
         <div class="grid md:grid-cols-[170px_1fr] items-center gap-5 mt-5">
-          <div class="w-40 h-40 rounded-full relative mx-auto" [style.background]="vm().donut"><div class="absolute inset-7 rounded-full bg-white grid place-items-center text-center"><div><b class="text-xl">{{ vm().annualProjected.toFixed(1) }} h</b><div class="text-xs">proyectadas</div></div></div></div>
+          <div class="relative w-52 h-52 mx-auto"><svg viewBox="0 0 42 42" class="w-full h-full -rotate-90"><circle cx="21" cy="21" r="15.9" fill="none" stroke="#eef2f7" stroke-width="7"/><circle *ngFor="let x of vm().typeEntries; let i=index" cx="21" cy="21" r="15.9" fill="none" [attr.stroke]="palette[i%palette.length]" stroke-width="7" [attr.stroke-dasharray]="x.pct + ' ' + (100-x.pct)" [attr.stroke-dashoffset]="-x.offset"/></svg><div class="absolute inset-0 grid place-items-center text-center"><div><b class="text-2xl">{{ vm().annualProjected.toFixed(1) }} h</b><div class="text-xs">proyectadas</div></div></div></div>
           <div class="space-y-3"><div *ngFor="let t of vm().typeEntries; let i = index" class="flex items-center gap-2 text-sm"><span class="w-3 h-3 rounded-full" [style.background]="palette[i % palette.length]"></span><span class="flex-1">{{ t[0] }}</span><b>{{ t[1].toFixed(1) }} h</b></div></div>
         </div>
       </app-card>
@@ -347,7 +347,7 @@ export class PersonalCapacityDashboardComponent {
   imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, IconComponent, KpiComponent, CalcHelpComponent],
   template: `
     <app-page-header title="Radiografía del equipo promotor" [sub]="vm().sub">
-      <div right class="flex flex-wrap items-center gap-2"><select [value]="selectedArea()" (change)="selectedArea.set($any($event.target).value)" [style]="inputStyle"><option *ngFor="let a of promoterAreas()" [value]="a">{{ a }}</option></select><button (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold" style="background:var(--gco-surface)"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button></div>
+      <div right class="flex flex-wrap items-center gap-2"><select [value]="selectedArea()" (change)="selectedArea.set($any($event.target).value)" [style]="inputStyle"><option *ngFor="let a of promoterAreas()" [value]="a">{{ a }}</option></select><select [value]="eventFilter()" (change)="eventFilter.set($any($event.target).value)" [style]="inputStyle"><option value="todos">Todos los eventos finalizados</option><option *ngFor="let e of finalizedEvents()" [value]="e.id">{{ e.nombre }}</option></select><button (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold" style="background:var(--gco-surface)"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button></div>
     </app-page-header>
     <app-calc-help [open]="help()" [closedFn]="closeHelp" mode="promoter"></app-calc-help>
 
@@ -383,6 +383,8 @@ export class PromoterCapacityDashboardComponent {
       .map((r: any) => r.comunidad)
     return Array.from(new Set([user?.area, ...approved, 'Bienestar', 'Makers / Nexus'].filter(Boolean))) as string[]
   })
+
+  finalizedEvents = computed(() => { const s=this.store.state(); const area=this.selectedArea(); return s.events.filter((e:any) => (e.area===area || e.areaPromotora===area || e.createdBy===s.session.userId) && ['cerrado','pendiente_cierre','en_ejecucion'].includes(e.estado)) })
 
   vm = computed(() => {
     const s = this.store.state()

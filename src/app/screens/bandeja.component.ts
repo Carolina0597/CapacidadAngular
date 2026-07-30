@@ -36,11 +36,17 @@ export class ExportButtonComponent {}
       </button>
     </div>
 
-    <div class="flex items-center gap-2 mb-4">
-      <div class="flex items-center gap-2 rounded-[10px] px-3 py-2 flex-1 max-w-md" style="background:var(--gco-surface);border:1px solid var(--gco-border)">
+    <div class="grid md:grid-cols-[minmax(260px,1fr)_220px_240px] items-center gap-2 mb-4">
+      <div class="flex items-center gap-2 rounded-[10px] px-3 py-2 max-w-md" style="background:var(--gco-surface);border:1px solid var(--gco-border)">
         <app-icon name="search" [size]="16" style="color:var(--gco-text-3)"></app-icon>
         <input [value]="q()" (input)="q.set($any($event.target).value)" placeholder="Buscar por nombre, código o área…" class="flex-1 bg-transparent outline-none text-sm" style="color:var(--gco-text)" />
       </div>
+      <select [value]="statusFilter()" (change)="statusFilter.set($any($event.target).value)" class="rounded-[10px] px-3 py-2 text-sm" style="background:white;border:1px solid var(--gco-border)">
+        <option value="todos">Todos los estados</option><option *ngFor="let x of statusOptions()" [value]="x.key">{{ x.label }}</option>
+      </select>
+      <select [value]="promoterFilter()" (change)="promoterFilter.set($any($event.target).value)" class="rounded-[10px] px-3 py-2 text-sm" style="background:white;border:1px solid var(--gco-border)">
+        <option value="todas">Todas las áreas promotoras</option><option *ngFor="let a of promoterOptions()" [value]="a">{{ a }}</option>
+      </select>
     </div>
 
     <section style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-1)">
@@ -109,6 +115,8 @@ export class BandejaComponent implements OnInit {
   nextAction = NEXT_ACTION
   active = signal('todos')
   q = signal('')
+  statusFilter = signal('todos')
+  promoterFilter = signal('todas')
   closing = signal<GcoEvent | null>(null)
   closureResult = signal<EventClosureResult>('satisfactorio')
   closureComment = signal('')
@@ -122,6 +130,8 @@ export class BandejaComponent implements OnInit {
 
   private events = computed(() => this.store.state().events)
   private scoped = computed(() => (this.filter ? this.events().filter(this.filter) : this.events()))
+  promoterOptions = computed(() => [...new Set(this.scoped().map((e:any) => e.areaPromotora || e.area).filter(Boolean))].sort())
+  statusOptions = computed(() => { const seen = new Map<string,string>(); this.scoped().forEach((e:any) => { const l=this.life(e); seen.set(l.key, l.subestado ? `${l.principal} · ${l.subestado}` : l.principal) }); return [...seen].map(([key,label]) => ({key,label})) })
   actLabel(t: any) { return ACT[t as keyof typeof ACT]?.[0] || '—' }
   life(e: GcoEvent) { return getEventLifecycle(e, this.attendanceCount(e.id)) }
   attendanceCount(id: string) { return this.store.state().attendance.filter((a) => a.eventId === id).length }
@@ -130,6 +140,8 @@ export class BandejaComponent implements OnInit {
   rows = computed(() => {
     const tab = this.tabs.find((t) => t.key === this.active())
     let list = tab?.match ? this.scoped().filter(tab.match) : this.scoped()
+    if (this.statusFilter() !== 'todos') list = list.filter((e:any) => this.life(e).key === this.statusFilter())
+    if (this.promoterFilter() !== 'todas') list = list.filter((e:any) => (e.areaPromotora || e.area) === this.promoterFilter())
     const needle = this.q().trim().toLowerCase()
     if (needle) list = list.filter((e) => e.nombre.toLowerCase().includes(needle) || e.id.toLowerCase().includes(needle) || e.area.toLowerCase().includes(needle))
     return list

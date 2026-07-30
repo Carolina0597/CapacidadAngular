@@ -84,6 +84,34 @@ export class EfBasicInfoComponent {
         <ef-chip-select [values]="m.cargos" (valuesChange)="patch.emit({ cargos: $event })" [options]="cargos" />
       </ef-field>
       <ef-people-selector *ngIf="m.scopes.includes('personas')" [m]="m" (patch)="patch.emit($event)" />
+      <div *ngIf="!m.requiereInscripcion && validPeople().length > 0" class="rounded-xl p-4 space-y-4" style="background:var(--gco-blue-soft);border:1px solid var(--gco-border)">
+        <div><b class="text-sm">Permisos para invitados definidos</b><p class="text-xs mt-1">Como el evento no requiere inscripción, aquí aparecen las personas seleccionadas en Público. Puedes agruparlas por área o cargo y enviar cada grupo al líder o aprobador que corresponda. Los correos se enviarán después de que For+ apruebe el evento.</p></div>
+        <ef-field label="¿Requieres aprobación para algunas de estas personas?"><ef-radio-cards [value]="m.requiereAprobacionInvitados ? 'si' : 'no'" (valueChange)="patch.emit({ requiereAprobacionInvitados: $event === 'si' })" [options]="siNo" /></ef-field>
+        <ng-container *ngIf="m.requiereAprobacionInvitados">
+          <div class="grid sm:grid-cols-2 gap-3">
+            <ef-field label="Filtrar por área"><select class="in" [(ngModel)]="approvalArea"><option value="todas">Todas</option><option *ngFor="let a of approvalAreas()" [value]="a">{{ a }}</option></select></ef-field>
+            <ef-field label="Filtrar por cargo"><select class="in" [(ngModel)]="approvalCargo"><option value="todos">Todos</option><option *ngFor="let c of approvalCargos()" [value]="c">{{ c }}</option></select></ef-field>
+          </div>
+          <ef-field label="Selecciona las personas del grupo">
+            <div class="grid sm:grid-cols-2 gap-2">
+              <label *ngFor="let p of filteredPeople()" class="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm">
+                <input type="checkbox" [checked]="(m.personasAprobacionCorreos || []).includes(p.correo)" (change)="toggleApproval(p.correo, $any($event.target).checked)" />
+                <span><b>{{ p.nombre }}</b><span class="block text-xs">{{ p.cargo || 'Cargo no informado' }} · {{ p.area || 'Área no informada' }}</span></span>
+              </label>
+            </div>
+          </ef-field>
+          <div class="grid sm:grid-cols-2 gap-3">
+            <ef-field label="Correo del líder o aprobador" [error]="errors['correoAprobadorInvitados']"><ef-text [value]="m.correoAprobadorInvitados" (valueChange)="patch.emit({ correoAprobadorInvitados: $event })" placeholder="aprobador@sistecredito.com" /></ef-field>
+            <ef-field label="Nombre del grupo"><ef-text [value]="groupName" (valueChange)="groupName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
+          </div>
+          <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="m.instruccionesAprobacionInvitados" (valueChange)="patch.emit({ instruccionesAprobacionInvitados: $event })" /></ef-field>
+          <button type="button" class="px-3 py-2 rounded-lg text-sm font-bold bg-white border" (click)="addApprovalGroup()">+ Agregar grupo de aprobación</button>
+          <div *ngIf="approvalGroups.length" class="space-y-2">
+            <div *ngFor="let g of approvalGroups; let i=index" class="rounded-lg bg-white border p-3 text-xs flex justify-between gap-3"><div><b>{{ g.name }}</b><div class="mt-1">{{ g.count }} persona(s) · {{ g.email }}</div></div><button type="button" (click)="approvalGroups.splice(i,1)">Eliminar</button></div>
+          </div>
+        </ng-container>
+      </div>
+
     </div>`,
 })
 export class EfAudienceComponent {
@@ -99,6 +127,24 @@ export class EfAudienceComponent {
     { value: 'personas', label: 'Personas específicas' },
     { value: 'cargos', label: 'Cargos' },
   ]
+  approvalArea = 'todas'
+  approvalCargo = 'todos'
+  groupName = ''
+  approvalGroups: {name:string; count:number; email:string}[] = []
+  validPeople = () => this.m.personas.filter((p) => p.valido)
+  approvalAreas = () => [...new Set(this.validPeople().map((p:any) => p.area).filter(Boolean))].sort()
+  approvalCargos = () => [...new Set(this.validPeople().map((p:any) => p.cargo).filter(Boolean))].sort()
+  filteredPeople = () => this.validPeople().filter((p:any) => (this.approvalArea === 'todas' || p.area === this.approvalArea) && (this.approvalCargo === 'todos' || p.cargo === this.approvalCargo))
+  addApprovalGroup() {
+    const count = (this.m.personasAprobacionCorreos || []).length
+    if (!count || !this.m.correoAprobadorInvitados) return
+    this.approvalGroups.push({ name: this.groupName || `Grupo ${this.approvalGroups.length + 1}`, count, email: this.m.correoAprobadorInvitados })
+    this.groupName = ''
+  }
+  toggleApproval(correo: string, checked: boolean) {
+    const cur = this.m.personasAprobacionCorreos || []
+    this.patch.emit({ personasAprobacionCorreos: checked ? [...cur, correo] : cur.filter((x) => x !== correo) })
+  }
   setModalidad(v: string) {
     this.patch.emit({ modalidad: v, sesiones: this.m.sesiones.map((s) => ({ ...s, modalidad: v })) })
   }
@@ -290,34 +336,6 @@ export class EfScheduleComponent {
       </ef-grid>
       <ef-field label="¿Requiere inscripción?"><ef-radio-cards [value]="m.requiereInscripcion ? 'si' : 'no'" (valueChange)="patch.emit({ requiereInscripcion: $event === 'si' })" [options]="siNo" /></ef-field>
 
-      <div *ngIf="!m.requiereInscripcion && validPeople().length > 0" class="rounded-xl p-4 space-y-4" style="background:var(--gco-blue-soft);border:1px solid var(--gco-border)">
-        <div><b class="text-sm">Permisos para invitados definidos</b><p class="text-xs mt-1">Como el evento no requiere inscripción, aquí aparecen las personas seleccionadas en Público. Puedes agruparlas por área o cargo y enviar cada grupo al líder o aprobador que corresponda. Los correos se enviarán después de que For+ apruebe el evento.</p></div>
-        <ef-field label="¿Requieres aprobación para algunas de estas personas?"><ef-radio-cards [value]="m.requiereAprobacionInvitados ? 'si' : 'no'" (valueChange)="patch.emit({ requiereAprobacionInvitados: $event === 'si' })" [options]="siNo" /></ef-field>
-        <ng-container *ngIf="m.requiereAprobacionInvitados">
-          <div class="grid sm:grid-cols-2 gap-3">
-            <ef-field label="Filtrar por área"><select class="in" [(ngModel)]="approvalArea"><option value="todas">Todas</option><option *ngFor="let a of approvalAreas()" [value]="a">{{ a }}</option></select></ef-field>
-            <ef-field label="Filtrar por cargo"><select class="in" [(ngModel)]="approvalCargo"><option value="todos">Todos</option><option *ngFor="let c of approvalCargos()" [value]="c">{{ c }}</option></select></ef-field>
-          </div>
-          <ef-field label="Selecciona las personas del grupo">
-            <div class="grid sm:grid-cols-2 gap-2">
-              <label *ngFor="let p of filteredPeople()" class="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm">
-                <input type="checkbox" [checked]="(m.personasAprobacionCorreos || []).includes(p.correo)" (change)="toggleApproval(p.correo, $any($event.target).checked)" />
-                <span><b>{{ p.nombre }}</b><span class="block text-xs">{{ p.cargo || 'Cargo no informado' }} · {{ p.area || 'Área no informada' }}</span></span>
-              </label>
-            </div>
-          </ef-field>
-          <div class="grid sm:grid-cols-2 gap-3">
-            <ef-field label="Correo del líder o aprobador" [error]="errors['correoAprobadorInvitados']"><ef-text [value]="m.correoAprobadorInvitados" (valueChange)="patch.emit({ correoAprobadorInvitados: $event })" placeholder="aprobador@sistecredito.com" /></ef-field>
-            <ef-field label="Nombre del grupo"><ef-text [value]="groupName" (valueChange)="groupName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
-          </div>
-          <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="m.instruccionesAprobacionInvitados" (valueChange)="patch.emit({ instruccionesAprobacionInvitados: $event })" /></ef-field>
-          <button type="button" class="px-3 py-2 rounded-lg text-sm font-bold bg-white border" (click)="addApprovalGroup()">+ Agregar grupo de aprobación</button>
-          <div *ngIf="approvalGroups.length" class="space-y-2">
-            <div *ngFor="let g of approvalGroups; let i=index" class="rounded-lg bg-white border p-3 text-xs flex justify-between gap-3"><div><b>{{ g.name }}</b><div class="mt-1">{{ g.count }} persona(s) · {{ g.email }}</div></div><button type="button" (click)="approvalGroups.splice(i,1)">Eliminar</button></div>
-          </div>
-        </ng-container>
-      </div>
-
       <div class="rounded-xl p-4" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
         <b class="text-sm">Correos que genera este flujo</b>
         <ul class="text-xs mt-2 space-y-1" style="color:var(--gco-text-2)">
@@ -342,24 +360,6 @@ export class EfCapacityComponent {
   @Input() errors: Errors = {}
   @Output() patch = new EventEmitter<Patch>()
   siNo = [{ value: 'si', label: 'Sí' }, { value: 'no', label: 'No' }]
-  approvalArea = 'todas'
-  approvalCargo = 'todos'
-  groupName = ''
-  approvalGroups: {name:string; count:number; email:string}[] = []
-  validPeople = () => this.m.personas.filter((p) => p.valido)
-  approvalAreas = () => [...new Set(this.validPeople().map((p:any) => p.area).filter(Boolean))].sort()
-  approvalCargos = () => [...new Set(this.validPeople().map((p:any) => p.cargo).filter(Boolean))].sort()
-  filteredPeople = () => this.validPeople().filter((p:any) => (this.approvalArea === 'todas' || p.area === this.approvalArea) && (this.approvalCargo === 'todos' || p.cargo === this.approvalCargo))
-  addApprovalGroup() {
-    const count = (this.m.personasAprobacionCorreos || []).length
-    if (!count || !this.m.correoAprobadorInvitados) return
-    this.approvalGroups.push({ name: this.groupName || `Grupo ${this.approvalGroups.length + 1}`, count, email: this.m.correoAprobadorInvitados })
-    this.groupName = ''
-  }
-  toggleApproval(correo: string, checked: boolean) {
-    const cur = this.m.personasAprobacionCorreos || []
-    this.patch.emit({ personasAprobacionCorreos: checked ? [...cur, correo] : cur.filter((x) => x !== correo) })
-  }
   onPieza(ev: Event) {
     const f = (ev.target as HTMLInputElement).files?.[0]
     if (!f) return

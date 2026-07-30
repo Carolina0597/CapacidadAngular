@@ -20,25 +20,11 @@ import { GcoStore, sel } from '../core/store'
       <div class="flex flex-col lg:flex-row lg:items-start gap-4"><div class="lg:w-60"><h3 class="font-extrabold">Cronología del evento</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Lee los estados de izquierda a derecha. Los estados excepcionales muestran la gestión que debe realizar el área promotora.</p></div><div class="flex-1 overflow-x-auto"><div class="flex min-w-[880px] items-start"><div *ngFor="let x of chronology; let last = last" class="flex flex-1 items-center"><div class="min-w-[118px] text-center"><span class="inline-flex w-8 h-8 rounded-full items-center justify-center text-xs font-extrabold" [style.background]="x.bg" [style.color]="x.fg">{{ x.n }}</span><div class="text-[11px] font-bold mt-2">{{ x.label }}</div><div class="text-[10px] mt-1" style="color:var(--gco-text-3)">{{ x.help }}</div></div><div *ngIf="!last" class="h-px flex-1 mx-2" style="background:var(--gco-border-strong)"></div></div></div></div></div>
       <div class="grid md:grid-cols-3 gap-3 mt-5"><div class="rounded-xl p-3" style="background:var(--gco-amber-soft)"><b class="text-sm">Devuelto para ajustes</b><p class="text-xs mt-1">Revisar observaciones, editar y reenviar a For+.</p></div><div class="rounded-xl p-3" style="background:var(--gco-red-soft)"><b class="text-sm">Rechazado</b><p class="text-xs mt-1">Consultar el motivo. El evento no continúa en el periodo.</p></div><div class="rounded-xl p-3" style="background:#f3e8ff;color:#6b21a8"><b class="text-sm">Aplazado</b><p class="text-xs mt-1">Revisar fecha, hora y comentarios propuestos; ajustar y reenviar.</p></div></div>
     </app-card>
-    <app-card class="p-5 mb-5" style="display:block"><div class="flex justify-between gap-3"><div><h3 class="font-extrabold">Ejemplos de gestión por estado</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Cada tarjeta representa una pantalla y la acción que debe realizar el Área promotora. Esta sección muestra únicamente eventos creados por el Área promotora activa.</p></div></div><div class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-4"><div *ngFor="let x of stateExamples" class="rounded-xl border p-3"><div class="flex justify-between gap-2"><b class="text-sm">{{ x.state }}</b><span class="w-3 h-3 rounded-full" [style.background]="x.color"></span></div><div class="text-xs mt-2 font-semibold">{{ x.example }}</div><div class="text-[11px] mt-2" style="color:var(--gco-text-3)">{{ x.action }}</div></div></div></app-card>
     <app-bandeja [crumbs]="['Inicio','Mis eventos']" title="Mis eventos" sub="Consulta exclusivamente los eventos creados por tu Área promotora y abre el detalle para gestionar participantes, permisos, asistencia y cierre." [tabs]="tabs" [filter]="filter" [showClosureAction]="true">
       <app-export-button right></app-export-button>
     </app-bandeja>`,
 })
 export class MisEventosComponent {
-  stateExamples = [
-    { state:'Borrador', example:'Laboratorio de aprendizaje', action:'Completar y enviar a revisión.', color:'#94a3b8' },
-    { state:'En revisión', example:'Taller crítico de riesgos', action:'Esperar decisión de For+.', color:'#3b82f6' },
-    { state:'Requiere ajustes', example:'Conversatorio de cultura', action:'Editar observaciones y reenviar.', color:'#f59e0b' },
-    { state:'Rechazado', example:'Taller de liderazgo consciente', action:'Consultar motivo; no continúa.', color:'#dc2626' },
-    { state:'Aplazado', example:'Encuentro de comunidades', action:'Revisar nueva fecha y ajustar.', color:'#9333ea' },
-    { state:'En inscripción', example:'Café con los que saben', action:'Gestionar inscritos y cupos.', color:'#16a34a' },
-    { state:'Permisos de líderes', example:'Actualización de procesos', action:'Hacer seguimiento a aprobaciones.', color:'#0f766e' },
-    { state:'Inscripciones cerradas', example:'Semana de hábitos saludables', action:'Esperar fecha de ejecución.', color:'#d4a017' },
-    { state:'Confirmar asistencia', example:'Jornada de bienestar julio', action:'Cargar, reemplazar o completar asistencia.', color:'#f97316' },
-    { state:'Cerrado', example:'Charla de seguridad digital', action:'Consultar resultado final.', color:'#15803d' },
-    { state:'Cancelado', example:'Feria de servicios internos', action:'Consultar motivo y notificación.', color:'#64748b' },
-  ]
   chronology = [
     { n: 1, label: 'Borrador', help: 'Completar información', bg: '#f1f5f9', fg: '#475569' },
     { n: 2, label: 'En revisión', help: 'Decisión de For+', bg: '#eaf2ff', fg: '#1d4ed8' },
