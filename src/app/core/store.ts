@@ -169,7 +169,7 @@ export class GcoStore {
     let nextEnrollments = this.s.enrollments
     if (!isDraft && model['requiereInscripcion'] === false) {
       const allPeople = (model['personas'] || []).filter((p: any) => p.valido)
-      const approvalEmails = new Set((model['personasAprobacionCorreos'] || []).map((x: string) => x.toLowerCase()))
+      const approvalEmails = new Set(((model['gruposAprobacionInvitados'] || []).flatMap((g: any) => g.personasCorreos || []).length ? (model['gruposAprobacionInvitados'] || []).flatMap((g: any) => g.personasCorreos || []) : (model['personasAprobacionCorreos'] || [])).map((x: string) => x.toLowerCase()))
       for (const person of allPeople) {
         const invited = Object.values(USERS).find((u) => u.correo.toLowerCase() === String(person.correo).toLowerCase())
         if (!invited) continue
@@ -210,15 +210,18 @@ export class GcoStore {
     let nextNotifications = this.s.notifications
     if (['aprobado', 'aprobado_condicionado'].includes(to)) {
       const model: any = ev.model || {}
-      if (model.requiereInscripcion === false && model.requiereAprobacionInvitados && model.correoAprobadorInvitados) {
-        const selected = new Set((model.personasAprobacionCorreos || []).map((x: string) => x.toLowerCase()))
-        const targetEnrollments = this.s.enrollments.filter((en) => { if (en.eventId !== id) return false; const u = USERS[en.userId]; return !!u && selected.has(u.correo.toLowerCase()) })
-        const already = this.s.approvals.some((a) => a.eventId === id && a.estado === 'pendiente')
-        if (targetEnrollments.length && !already) {
-          const approval: ApprovalRequest = { id: uid('APR'), eventId: id, enrollmentIds: targetEnrollments.map((x) => x.id), userIds: targetEnrollments.map((x) => x.userId), approverType: 'aprobador_especifico', approvers: [model.correoAprobadorInvitados], correosAprobadores: [model.correoAprobadorInvitados], regla: 'todos', fechaLimite: model.fecha || '', instrucciones: model.instruccionesAprobacionInvitados || 'Autorizar asistencia', observacionObligatoriaAprobar: false, recordatorios: true, numeroRecordatorios: 0, escalado: false, comportamientoAlVencer: 'escalar', estado: 'pendiente', respuestas: [], createdBy: actor, createdAt: nowISO() }
+      if (model.requiereInscripcion === false && model.requiereAprobacionInvitados) {
+        const configuredGroups = (model.gruposAprobacionInvitados || []).length ? model.gruposAprobacionInvitados : [{ id: 'legacy', nombre: 'Invitados definidos', correoAprobador: model.correoAprobadorInvitados, instrucciones: model.instruccionesAprobacionInvitados, personasCorreos: model.personasAprobacionCorreos || [] }]
+        for (const group of configuredGroups) {
+          if (!group.correoAprobador || !(group.personasCorreos || []).length) continue
+          const selected = new Set((group.personasCorreos || []).map((x: string) => x.toLowerCase()))
+          const targetEnrollments = nextEnrollments.filter((en) => { if (en.eventId !== id) return false; const u = USERS[en.userId]; return !!u && selected.has(u.correo.toLowerCase()) })
+          const already = nextApprovals.some((a) => a.eventId === id && a.estado === 'pendiente' && a.correosAprobadores?.includes(group.correoAprobador))
+          if (!targetEnrollments.length || already) continue
+          const approval: ApprovalRequest = { id: uid('APR'), eventId: id, enrollmentIds: targetEnrollments.map((x) => x.id), userIds: targetEnrollments.map((x) => x.userId), approverType: 'aprobador_especifico', approvers: [group.correoAprobador], correosAprobadores: [group.correoAprobador], regla: 'todos', fechaLimite: model.fecha || '', instrucciones: group.instrucciones || 'Autorizar asistencia', observacionObligatoriaAprobar: false, recordatorios: true, numeroRecordatorios: 0, escalado: false, comportamientoAlVencer: 'escalar', estado: 'pendiente', respuestas: [], createdBy: actor, createdAt: nowISO() }
           nextApprovals = [approval, ...nextApprovals]
           nextEnrollments = nextEnrollments.map((en) => (targetEnrollments.some((t) => t.id === en.id) ? { ...en, approvalState: 'pendiente' as const, liderNotificado: true, fechaNotificacionLider: nowISO() } : en))
-          nextNotifications = notif({ ...this.s, notifications: nextNotifications }, { kind: 'aprobacion', destinatarioRol: Role.Lider, destinatarioCorreo: model.correoAprobadorInvitados, titulo: 'Aprobación formal requerida', descripcion: `Tienes ${targetEnrollments.length} persona(s) invitadas por aprobar para “${ev.nombre}”.`, requiereAccion: true, rel: approval.id })
+          nextNotifications = notif({ ...this.s, notifications: nextNotifications }, { kind: 'aprobacion', destinatarioRol: Role.Lider, destinatarioCorreo: group.correoAprobador, titulo: 'Aprobación formal requerida', descripcion: `Tienes ${targetEnrollments.length} persona(s) del grupo “${group.nombre || 'Invitados'}” por aprobar para “${ev.nombre}”.`, requiereAccion: true, rel: approval.id })
         }
       }
     }

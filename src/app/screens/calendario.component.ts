@@ -87,6 +87,8 @@ const PERSONAL_THEME: Record<string, Theme> = {
   inscrito: { bg: '#e8f7ec', border: '#86c995', fg: '#247a35' },
   invitado: { bg: '#f2eaff', border: '#bea0e5', fg: '#7e3fb2' },
   disponible: { bg: '#eef3f7', border: '#cbd5df', fg: '#536274' },
+  pendiente: { bg: '#fff7d6', border: '#f2c94c', fg: '#9a6700' },
+  rechazado: { bg: '#fde8ec', border: '#f1a5b2', fg: '#b4233f' },
   neutro: { bg: '#f6f7f9', border: '#d9dee5', fg: '#7b8794' },
 }
 
@@ -368,14 +370,28 @@ export class CalendarioComponent {
   userId = computed(() => this.store.state().session.userId)
   isManagement = computed(() => this.role() === Role.ForPlus || this.role() === Role.AreaPromotora)
 
-  private publicStates = new Set(['aprobado', 'aprobado_condicionado', 'publicado', 'inscripciones_abiertas', 'inscripciones_cerradas', 'gestion_participantes', 'en_aprobacion', 'cupos_asignados', 'citacion_pendiente', 'citado', 'en_ejecucion', 'pendiente_cierre', 'cerrado', 'reprogramado'])
+  private publicStates = new Set(['aprobado', 'aprobado_condicionado', 'publicado', 'inscripciones_abiertas', 'inscripciones_cerradas', 'gestion_participantes', 'en_aprobacion', 'cupos_asignados', 'citacion_pendiente', 'citado', 'en_ejecucion', 'pendiente_cierre', 'cerrado', 'reprogramado', 'cancelado'])
   events = computed(() => {
     const all = sel.events(this.store.state())
     return this.isManagement() ? all : all.filter((e) => this.publicStates.has(e.estado))
   })
   enrollments = computed(() => this.store.state().enrollments)
   attendance = computed(() => this.store.state().attendance)
-  statusOptions = computed(() => { const seen=new Map<string,string>(); this.events().forEach((e:any)=>{ const l=getEventLifecycle(e, this.attendance().filter((a:any)=>a.eventId===e.id).length); seen.set(l.key, l.subestado ? `${l.principal} · ${l.subestado}` : l.principal) }); return [...seen].map(([key,label])=>({key,label})) })
+  statusOptions = computed(() => {
+    if (!this.isManagement()) return [
+      { key: 'disponible', label: 'Disponible para inscripción' },
+      { key: 'inscrito', label: 'Inscrito' },
+      { key: 'pendiente_aprobacion', label: 'Pendiente de aprobación' },
+      { key: 'aprobada', label: 'Participación aprobada' },
+      { key: 'rechazada', label: 'Participación rechazada' },
+      { key: 'obligatoria', label: 'Asistencia obligatoria' },
+      { key: 'inscripciones_cerradas', label: 'Inscripciones cerradas' },
+      { key: 'proximo', label: 'Próximo' },
+      { key: 'finalizado', label: 'Finalizado' },
+      { key: 'cancelado', label: 'Cancelado' },
+    ]
+    const seen=new Map<string,string>(); this.events().forEach((e:any)=>{ const l=getEventLifecycle(e, this.attendance().filter((a:any)=>a.eventId===e.id).length); seen.set(l.key, l.subestado ? `${l.principal} · ${l.subestado}` : l.principal) }); return [...seen].map(([key,label])=>({key,label}))
+  })
   promoterAreas = computed(() => [...new Set(this.events().map((e:any)=>e.areaPromotora || e.area).filter(Boolean))].sort())
 
   items = computed(() => this.events().map((e, i) => itemFromEvent(e, i, this.anchor())))
@@ -386,7 +402,7 @@ export class CalendarioComponent {
         (!this.search() || haystack.includes(this.search().toLowerCase())) &&
         (this.type() === 'todos' || item.type === this.type()) &&
         (this.modality() === 'todas' || item.modality.toLowerCase().includes(this.modality())) &&
-        (this.status() === 'todos' || getEventLifecycle(this.events().find((e:any)=>e.id===item.id)!, this.attendance().filter((a:any)=>a.eventId===item.id).length).key === this.status()) &&
+        (this.status() === 'todos' || (this.isManagement() ? getEventLifecycle(this.events().find((e:any)=>e.id===item.id)!, this.attendance().filter((a:any)=>a.eventId===item.id).length).key : this.personalStatusKey(this.events().find((e:any)=>e.id===item.id)!)) === this.status()) &&
         (this.promoterArea() === 'todas' || ((this.events().find((e:any)=>e.id===item.id) as any)?.areaPromotora || item.area) === this.promoterArea())
       )
     }),
@@ -453,11 +469,12 @@ export class CalendarioComponent {
       ]
     }
     return [
-      { label: 'Inscrito', ...PERSONAL_THEME['inscrito'] },
-      { label: 'Invitado', ...PERSONAL_THEME['invitado'] },
-      { label: 'Obligatorio', ...PERSONAL_THEME['obligatorio'] },
-      { label: 'Disponible', ...PERSONAL_THEME['disponible'] },
-      { label: 'Otros eventos', ...PERSONAL_THEME['neutro'] },
+      { label: 'Disponible para inscripción', ...PERSONAL_THEME['disponible'] },
+      { label: 'Inscrito / aprobado', ...PERSONAL_THEME['inscrito'] },
+      { label: 'Pendiente de aprobación', ...PERSONAL_THEME['pendiente'] },
+      { label: 'Participación rechazada', ...PERSONAL_THEME['rechazado'] },
+      { label: 'Asistencia obligatoria', ...PERSONAL_THEME['obligatorio'] },
+      { label: 'Finalizado / cancelado', ...PERSONAL_THEME['neutro'] },
     ]
   })
 
@@ -499,18 +516,29 @@ export class CalendarioComponent {
     return (model.invitadosIds || []).includes(this.userId()) || (model.invitadosCorreos || []).includes(currentUser?.correo)
   }
   personalEnrollment = (eventId: string) => this.enrollments().find((en) => en.eventId === eventId && en.userId === this.userId() && en.estadoInscripcion !== 'cancelado')
+  personalStatusKey(event: any): string {
+    if (!event) return 'proximo'
+    if (event.estado === 'cancelado') return 'cancelado'
+    if (event.estado === 'cerrado') return 'finalizado'
+    const enrollment: any = this.personalEnrollment(event.id)
+    if (enrollment?.approvalState === 'rechazado' || enrollment?.estadoCupo === 'rechazado') return 'rechazada'
+    if (enrollment?.approvalState === 'pendiente') return 'pendiente_aprobacion'
+    if (enrollment?.approvalState === 'aprobado' || enrollment?.estadoCupo === 'aprobado') return 'aprobada'
+    if (enrollment) return 'inscrito'
+    if (this.isMandatory(event) || this.isInvited(event)) return 'obligatoria'
+    if (event.estado === 'inscripciones_abiertas') return 'disponible'
+    if (event.estado === 'inscripciones_cerradas') return 'inscripciones_cerradas'
+    return 'proximo'
+  }
+  personalStatusLabel(event: any): string {
+    const labels: Record<string,string> = { disponible:'Disponible para inscripción', inscrito:'Inscrito', pendiente_aprobacion:'Pendiente de aprobación', aprobada:'Participación aprobada', rechazada:'Participación rechazada', obligatoria:'Asistencia obligatoria', inscripciones_cerradas:'Inscripciones cerradas', proximo:'Próximo', finalizado:'Finalizado', cancelado:'Cancelado' }
+    return labels[this.personalStatusKey(event)] || 'Próximo'
+  }
   life = (id: string) => getEventLifecycle(this.eventById(id), this.attendanceCount(id))
   lifecycleLabel = (id: string) => {
     const event = this.eventById(id)
     if (!event) return ''
-    if (!this.isManagement()) {
-      const enrollment = this.personalEnrollment(id)
-      if (enrollment) return enrollment.estadoCupo === 'aprobado' ? 'Inscrito · Cupo confirmado' : 'Ya estás inscrito'
-      if (this.isInvited(event)) return this.isMandatory(event) ? 'Invitado · Asistencia obligatoria' : 'Invitado'
-      if (event.estado === 'inscripciones_abiertas') return 'Inscripción activa'
-      if (this.isMandatory(event)) return 'Asistencia obligatoria'
-      return 'Ver detalle'
-    }
+    if (!this.isManagement()) return this.personalStatusLabel(event)
     const life = getEventLifecycle(event, this.attendanceCount(id))
     return `${life.principal}${life.subestado ? ` · ${life.subestado}` : ''}`
   }
@@ -518,11 +546,12 @@ export class CalendarioComponent {
     const event = this.eventById(item.id)
     if (!event) return DEFAULT_TYPE_THEME
     if (this.isManagement()) return MANAGEMENT_STATE_THEME[event.estado] ?? MANAGEMENT_STATE_THEME['aprobado']
-    const enrollment = this.personalEnrollment(item.id)
-    if (enrollment) return PERSONAL_THEME['inscrito']
-    if (this.isMandatory(event)) return PERSONAL_THEME['obligatorio']
-    if (this.isInvited(event)) return PERSONAL_THEME['invitado']
-    if (event.estado === 'inscripciones_abiertas') return PERSONAL_THEME['disponible']
+    const key = this.personalStatusKey(event)
+    if (key === 'pendiente_aprobacion') return PERSONAL_THEME['pendiente']
+    if (key === 'rechazada') return PERSONAL_THEME['rechazado']
+    if (key === 'obligatoria') return PERSONAL_THEME['obligatorio']
+    if (key === 'disponible' || key === 'inscripciones_cerradas') return PERSONAL_THEME['disponible']
+    if (key === 'inscrito' || key === 'aprobada') return PERSONAL_THEME['inscrito']
     return PERSONAL_THEME['neutro']
   }
   selectedImg = () => {

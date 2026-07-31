@@ -67,7 +67,7 @@ const CARD_STYLE = 'background:var(--gco-surface);border:1px solid var(--gco-bor
               </span>
               <span class="text-[12px] font-semibold hidden sm:inline" [style.color]="s.n === step() ? '#fff' : s.n < step() ? 'var(--gco-text)' : 'var(--gco-text-3)'">{{ s.short }}</span>
             </button>
-            <span *ngIf="i < steps.length - 1" class="w-4 h-px mx-0.5" style="background:var(--gco-border-strong)"></span>
+            <span *ngIf="i < visibleSteps().length - 1" class="w-4 h-px mx-0.5" style="background:var(--gco-border-strong)"></span>
           </li>
         </ol>
       </div>
@@ -79,7 +79,7 @@ const CARD_STYLE = 'background:var(--gco-surface);border:1px solid var(--gco-bor
               <span class="inline-flex items-center justify-center rounded-[9px] text-[13px] font-bold text-white" [style.width.px]="30" [style.height.px]="30" style="background:var(--gco-green)">{{ step() }}</span>
               <div>
                 <h3 class="font-bold tracking-tight" style="font-size:15.5px">{{ current().label }}</h3>
-                <p class="text-[11.5px]" style="color:var(--gco-text-3)">Paso {{ step() }} de 5</p>
+                <p class="text-[11.5px]" style="color:var(--gco-text-3)">Paso {{ visibleStepPosition() }} de {{ visibleSteps().length }}</p>
               </div>
             </div>
             <div class="p-5">
@@ -165,12 +165,20 @@ export class EventFormComponent implements OnInit {
     }
   }
 
+  visibleSteps = computed(() => {
+    const m = this.model()
+    return m?.requiereInscripcion ? this.steps.filter((s) => s.n !== 3) : this.steps
+  })
+  visibleStepPosition = computed(() => Math.max(1, this.visibleSteps().findIndex((s) => s.n === this.step()) + 1))
   current = computed(() => this.steps.find((s) => s.n === this.step()) || this.steps[0])
   completeCount = computed(() => {
     const m = this.model()
     if (!m) return 0
     let done = 0
-    for (let s = 1; s <= 4; s++) if (Object.keys(validateStep(s, m)).length === 0) done++
+    for (let s = 1; s <= 4; s++) {
+      if (s === 3 && m.requiereInscripcion) continue
+      if (Object.keys(validateStep(s, m)).length === 0) done++
+    }
     return done
   })
 
@@ -193,7 +201,8 @@ export class EventFormComponent implements OnInit {
     if (el) el.scrollTo({ top: 0, behavior: 'smooth' })
   }
   goto(target: number) {
-    this.step.set(target)
+    const m = this.model()
+    this.step.set(m?.requiereInscripcion && target === 3 ? 4 : target)
     this.errors.set({})
     this.scrollTop()
   }
@@ -206,12 +215,15 @@ export class EventFormComponent implements OnInit {
       this.flash('Revisa los campos marcados antes de continuar.')
       return
     }
-    this.step.set(Math.min(5, this.step() + 1))
+    const current = this.step()
+    this.step.set(current === 2 && m.requiereInscripcion ? 4 : Math.min(5, current + 1))
     this.scrollTop()
   }
   prev() {
     this.errors.set({})
-    this.step.set(Math.max(1, this.step() - 1))
+    const m = this.model()
+    const current = this.step()
+    this.step.set(current === 4 && m?.requiereInscripcion ? 2 : Math.max(1, current - 1))
     this.scrollTop()
   }
   runValidateAll(): boolean {

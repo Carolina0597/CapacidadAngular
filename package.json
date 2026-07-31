@@ -4,8 +4,8 @@
   "description": "Gestión de Capacidad Organizacional · Sistecrédito For+ (Angular)",
   "private": true,
   "scripts": {
-    "start": "ng serve gco --host 0.0.0.0 --port 4200 --allowed-hosts",
-    "dev": "ng serve gco --host 0.0.0.0 --port 4200 --allowed-hosts",
+    "start": "ng serve --host 0.0.0.0 --port 4200",
+    "dev": "ng serve --host 0.0.0.0 --port 4200",
     "build": "ng build",
     "watch": "ng build --watch --configuration development"
   },
