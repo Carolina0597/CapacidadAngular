@@ -357,7 +357,7 @@ export class EfScheduleComponent {
     const sessions = wantsMultiple
       ? (current.length >= 2 ? current : [...current, newSession(2)])
       : [current[0]]
-    this.patch.emit({ estructura: wantsMultiple ? 'programa_secuencial' : 'sesion_unica', sesiones })
+    this.patch.emit({ estructura: wantsMultiple ? 'programa_secuencial' : 'sesion_unica', sesiones: sessions })
   }
   patchSession(id: string, p: Partial<FormSession>) {
     this.patch.emit({

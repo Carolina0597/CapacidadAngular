@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common'
 import { RouterLink } from '@angular/router'
 import { IconComponent } from '../ui/icon.component'
 import { PageHeaderComponent, CardComponent, ChipComponent, StatusChipComponent, BtnComponent, BtnSoftComponent } from '../ui/ui'
-import { ACT, CAPACIDAD_MENSUAL_HORAS, ES, Role, USERS, type EventStatus } from '../core/domain'
+import { ACT, CAPACIDAD_MENSUAL_HORAS, ES, Role, USERS, type EventStatus, type ActivityType } from '../core/domain'
 import { GcoStore, sel } from '../core/store'
 import {
   KpiComponent, ProgressComponent, CalcHelpComponent,
@@ -80,7 +80,7 @@ import {
             <td class="p-3 font-bold">{{ nombre(x.en.userId) }}</td>
             <td class="p-3">{{ x.ev?.nombre }}</td>
             <td class="p-3">{{ x.ev?.periodo }}</td>
-            <td class="p-3">{{ x.ev?.tipo ? ACT[x.ev.tipo][0] : '—' }}</td>
+            <td class="p-3">{{ activityLabel(x.ev?.tipo) }}</td>
             <td class="p-3">{{ x.ev?.model?.obligatorio ? 'Sí' : 'No' }}</td>
             <td class="p-3">{{ x.hours.toFixed(1) }} h</td>
             <td class="p-3">{{ x.ap?.estado || x.en.approvalState }}
@@ -96,6 +96,9 @@ import {
 export class ApprovalsScreenComponent {
   readonly inputStyle = inputStyle
   readonly ACT = ACT
+  activityLabel(type: ActivityType | undefined): string {
+    return type ? ACT[type]?.[0] || type : '—'
+  }
   headers = ['Colaborador', 'Evento', 'Periodo', 'Tipo', 'Obligatorio', 'Horas', 'Aprobación', 'Asistencia']
   person = signal('todas')
   period = signal('todos')
@@ -147,7 +150,7 @@ export class ApprovalsScreenComponent {
   exportCsv() {
     const rows = this.vm().rows
     const csv = ['Colaborador,Evento,Periodo,Tipo,Obligatorio,Horas,Aprobacion,Asistencia', ...rows.map((x) => [
-      USERS[x.en.userId]?.nombre, x.ev?.nombre, x.ev?.periodo, x.ev?.tipo ? ACT[x.ev.tipo][0] : '', (x.ev?.model as any)?.obligatorio ? 'Sí' : 'No', x.hours, x.ap?.estado || x.en.approvalState, x.at?.estado || 'Pendiente',
+      USERS[x.en.userId]?.nombre, x.ev?.nombre, x.ev?.periodo, x.ev?.tipo ? ACT[x.ev.tipo as ActivityType][0] : '', (x.ev?.model as any)?.obligatorio ? 'Sí' : 'No', x.hours, x.ap?.estado || x.en.approvalState, x.at?.estado || 'Pendiente',
     ].map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(','))].join('\n')
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'historico-equipo.csv'; a.click()
   }
@@ -299,7 +302,7 @@ export class PersonalCapacityDashboardComponent {
       const m = ev.fecha.slice(5, 7); if (!actualByMonth[m]) continue
       const h = Math.max(0, Number(en.capacidadProyectada || 0) - Number(en.capacidadAntes || 0)) || eventHours(ev)
       actualByMonth[m].projected += h
-      const label = ev.tipo ? ACT[ev.tipo][0] : 'Otros'
+      const label = ev.tipo ? ACT[ev.tipo as ActivityType][0] : 'Otros'
       actualByMonth[m].categories[label] = (actualByMonth[m].categories[label] || 0) + h
       const at = s.attendance.find((a: any) => a.eventId === en.eventId && a.userId === en.userId)
       if (at && ['asistio', 'parcial'].includes(at.estado)) actualByMonth[m].executed += Number(at.minutosAsistidos || 0) / 60

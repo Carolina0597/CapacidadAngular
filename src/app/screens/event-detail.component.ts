@@ -72,7 +72,53 @@ export class PeopleTableComponent {
       <div *ngIf="toast()" class="fixed top-20 right-6 z-50 p-3 rounded-xl text-white" style="background:var(--gco-navy)">{{ toast() }}</div>
 
       <app-card class="p-5 mb-4" style="display:block"><app-event-lifecycle [event]="ev"></app-event-lifecycle></app-card>
-      <div *ngIf="isProm() && displayEnrollments().length" class="flex flex-wrap justify-end gap-2 mb-4"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar personas inscritas</app-btn-soft></div>
+
+      <!-- Área promotora: consulta integral de evento finalizado -->
+      <div *ngIf="isProm() && ['finalizado_satisfactorio','finalizado_no_satisfactorio'].includes(life().key)" class="space-y-4">
+        <app-card class="p-6" style="display:block">
+          <div class="flex flex-wrap items-start justify-between gap-4 mb-5">
+            <div><h2 class="text-xl font-extrabold">Resumen completo del evento</h2><p class="text-sm mt-1" style="color:var(--gco-text-2)">Consulta la programación, el público convocado, la asistencia registrada y el resultado final del cierre.</p></div>
+            <span class="inline-flex rounded-full px-3 py-1 text-xs font-extrabold" [style.background]="life().key==='finalizado_satisfactorio'?'var(--gco-green-soft)':'var(--gco-amber-soft)'" [style.color]="life().key==='finalizado_satisfactorio'?'var(--gco-green-dark)':'#92400e'">{{ life().subestado }}</span>
+          </div>
+          <app-event-info [ev]="ev"></app-event-info>
+        </app-card>
+
+        <app-card class="p-6" style="display:block">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-4"><div><h3 class="font-extrabold text-lg">Programación realizada</h3><p class="text-sm mt-1" style="color:var(--gco-text-2)">Fechas, horarios, modalidad y lugar definidos para el evento.</p></div><span class="text-xs font-bold rounded-full px-3 py-1" style="background:var(--gco-blue-soft);color:var(--gco-blue)">{{ finalSessions().length }} sesión(es)</span></div>
+          <div class="grid md:grid-cols-2 xl:grid-cols-3 gap-3">
+            <div *ngFor="let ses of finalSessions(); let i=index" class="rounded-xl border p-4">
+              <div class="font-extrabold">{{ ses.nombre || ('Sesión ' + (i + 1)) }}</div>
+              <div class="grid grid-cols-2 gap-3 mt-3 text-sm"><div><span class="text-xs" style="color:var(--gco-text-3)">Fecha</span><div class="font-semibold mt-0.5">{{ ses.fecha || ev.fecha }}</div></div><div><span class="text-xs" style="color:var(--gco-text-3)">Horario</span><div class="font-semibold mt-0.5">{{ sessionTime(ses) }}</div></div><div><span class="text-xs" style="color:var(--gco-text-3)">Modalidad</span><div class="font-semibold mt-0.5">{{ ses.modalidad || $any(ev.model)?.modalidad || '—' }}</div></div><div><span class="text-xs" style="color:var(--gco-text-3)">Lugar / plataforma</span><div class="font-semibold mt-0.5">{{ ses.lugar || ses.enlace || $any(ev.model)?.lugar || '—' }}</div></div></div>
+            </div>
+          </div>
+        </app-card>
+
+        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
+          <app-card class="p-5" style="display:block"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Personas invitadas</div><div class="text-3xl font-extrabold mt-2">{{ closureMetrics().invited }}</div><div class="text-xs mt-2" style="color:var(--gco-text-2)">Convocadas desde planeación e inscripción.</div></app-card>
+          <app-card class="p-5" style="display:block"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Asistentes registrados</div><div class="text-3xl font-extrabold mt-2">{{ closureMetrics().attended }}</div><div class="text-xs mt-2" style="color:var(--gco-text-2)">Incluye registros agregados durante la ejecución.</div></app-card>
+          <app-card class="p-5" style="display:block"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Cumplimiento de asistencia</div><div class="text-3xl font-extrabold mt-2">{{ closureMetrics().attendanceRate }}%</div><div class="text-xs mt-2" style="color:var(--gco-text-2)">Asistentes ÷ personas invitadas.</div></app-card>
+          <app-card class="p-5" style="display:block"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Ocupación de cupos</div><div class="text-3xl font-extrabold mt-2">{{ closureMetrics().occupancyRate }}%</div><div class="text-xs mt-2" [style.color]="closureMetrics().occupancyRate>100?'var(--gco-red)':'var(--gco-text-2)'">{{ closureMetrics().capacityReading }}</div></app-card>
+        </div>
+
+        <app-card class="p-6" style="display:block">
+          <div class="grid lg:grid-cols-2 gap-6">
+            <div><div class="flex items-center justify-between gap-3 mb-3"><div><h3 class="font-extrabold">Personas invitadas</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Lista definida durante la planeación o inscripción.</p></div><span class="text-xs font-bold">{{ finalInvitees().length }} persona(s)</span></div>
+              <div class="rounded-xl border divide-y max-h-80 overflow-auto"><div *ngFor="let person of finalInvitees()" class="p-3 flex items-center justify-between gap-3"><div class="flex items-center gap-3"><img [src]="person.foto || '/placeholder-user.jpg'" class="w-9 h-9 rounded-full object-cover" /><div><div class="font-bold text-sm">{{ person.nombre }}</div><div class="text-xs" style="color:var(--gco-text-3)">{{ person.correo }} · {{ person.area }}</div></div></div><span class="text-[10px] rounded-full px-2 py-1 font-bold" style="background:var(--gco-blue-soft);color:var(--gco-blue)">Invitada</span></div><div *ngIf="!finalInvitees().length" class="p-8 text-center text-sm">No hay personas invitadas registradas.</div></div>
+            </div>
+            <div><div class="flex items-center justify-between gap-3 mb-3"><div><h3 class="font-extrabold">Asistencia final</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Resultado cargado para cada persona.</p></div><span class="text-xs font-bold">{{ closureMetrics().attended }} asistentes</span></div>
+              <div class="rounded-xl border divide-y max-h-80 overflow-auto"><div *ngFor="let row of finalAttendanceRows()" class="p-3 flex items-center justify-between gap-3"><div class="flex items-center gap-3"><img [src]="row.person.foto || '/placeholder-user.jpg'" class="w-9 h-9 rounded-full object-cover" /><div><div class="font-bold text-sm">{{ row.person.nombre }}</div><div class="text-xs" style="color:var(--gco-text-3)">{{ row.person.correo }} · {{ row.minutes }} min</div></div></div><span class="text-[10px] rounded-full px-2 py-1 font-extrabold" [style.background]="row.attended?'var(--gco-green-soft)':'var(--gco-red-soft)'" [style.color]="row.attended?'var(--gco-green-dark)':'var(--gco-red)'">{{ row.attended ? 'Asistió' : 'No asistió' }}</span></div><div *ngIf="!finalAttendanceRows().length" class="p-8 text-center text-sm">No hay asistencia registrada.</div></div>
+            </div>
+          </div>
+        </app-card>
+
+        <app-card class="p-6" style="display:block">
+          <div class="flex flex-wrap items-start justify-between gap-4"><div><h3 class="font-extrabold text-lg">Resultado del cierre</h3><p class="text-sm mt-1" style="color:var(--gco-text-2)">Información registrada por el Área promotora al finalizar el evento.</p></div><span class="rounded-full px-3 py-1 text-xs font-extrabold" [style.background]="life().key==='finalizado_satisfactorio'?'var(--gco-green-soft)':'var(--gco-amber-soft)'">{{ closureLabel() }}</span></div>
+          <div class="grid md:grid-cols-3 gap-3 mt-5"><div class="rounded-xl p-4" style="background:var(--gco-surface-2)"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Fecha de cierre</div><div class="font-semibold mt-1">{{ closureDate() }}</div></div><div class="rounded-xl p-4" style="background:var(--gco-surface-2)"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Registrado por</div><div class="font-semibold mt-1">{{ closureOwner() }}</div></div><div class="rounded-xl p-4" style="background:var(--gco-surface-2)"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Balance de convocatoria</div><div class="font-semibold mt-1">{{ closureMetrics().attendanceReading }}</div></div></div>
+          <div class="rounded-xl border p-4 mt-4"><div class="text-xs font-bold" style="color:var(--gco-text-3)">Observaciones finales</div><p class="text-sm mt-2 leading-6">{{ ev.cierre?.comentario || 'Sin observaciones registradas.' }}</p></div>
+        </app-card>
+      </div>
+
+      <div *ngIf="isProm() && displayEnrollments().length && !['finalizado_satisfactorio','finalizado_no_satisfactorio'].includes(life().key)" class="flex flex-wrap justify-end gap-2 mb-4"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar personas inscritas</app-btn-soft></div>
 
       <details *ngIf="isProm() && !['finalizado_satisfactorio','finalizado_no_satisfactorio','cancelado'].includes(life().key)" class="mb-4">
         <summary class="cursor-pointer inline-flex items-center gap-2 text-sm font-bold text-red-700"><app-icon name="calendar-x-2" [size]="16"></app-icon>Cancelar evento</summary>
@@ -189,8 +235,36 @@ export class EventDetailComponent {
   rejected = computed(() => this.displayEnrollments().filter((x) => x.estadoCupo === 'rechazado' || x.approvalState === 'rechazada'))
   directoryUsers = computed(() => Object.values(USERS).filter((u:any) => !this.displayEnrollments().some((e:any) => e.userId === u.id)))
   approvalSummary = computed(() => ({ approved: this.approvals().filter((a:any) => a.estado === 'aprobada').length, pending: this.approvals().filter((a:any) => a.estado === 'pendiente').length, rejected: this.approvals().filter((a:any) => a.estado === 'rechazada').length }))
+  finalSessions = computed(() => {
+    const e = this.ev(); if (!e) return []
+    if (e.sesiones?.length) return e.sesiones
+    return [{ nombre: 'Sesión principal', fecha: e.fecha, ini: String((e.model as any)?.horaInicio || '08:00'), fin: String((e.model as any)?.horaFin || '10:00'), modalidad: String((e.model as any)?.modalidad || 'Virtual'), lugar: String((e.model as any)?.lugar || 'Microsoft Teams') }]
+  })
+  finalInvitees = computed(() => {
+    const ids = new Set<string>()
+    this.displayEnrollments().forEach((x:any) => ids.add(x.userId))
+    const modelIds = ((this.ev()?.model as any)?.invitadosIds || []) as string[]
+    modelIds.forEach((id) => ids.add(id))
+    return [...ids].map((id) => USERS[id]).filter(Boolean)
+  })
+  finalAttendanceRows = computed(() => this.attendance().map((a:any) => ({ person: USERS[a.userId] || { nombre: a.userId, correo: '', area: '', foto: '/placeholder-user.jpg' }, attended: a.estado === 'asistio', minutes: a.minutosAsistidos || 0, source: a.fuente })))
+  closureMetrics = computed(() => {
+    const e = this.ev(); const invited = this.finalInvitees().length || Number(e?.publicoObjetivo || 0)
+    const attended = this.attendance().filter((a:any) => a.estado === 'asistio').length
+    const seats = Number((e?.model as any)?.cuposTotales || e?.cupos || 0)
+    const attendanceRate = invited ? Math.round(attended * 100 / invited) : 0
+    const occupancyRate = seats ? Math.round(attended * 100 / seats) : 0
+    const delta = attended - invited
+    const attendanceReading = invited === 0 ? 'Sin invitados registrados' : delta === 0 ? 'Asistió la misma cantidad de personas invitadas' : delta > 0 ? `Asistieron ${delta} persona(s) más de las invitadas` : `Asistieron ${Math.abs(delta)} persona(s) menos de las invitadas`
+    const capacityReading = !seats ? 'El evento no tenía cupos definidos' : attended > seats ? `Sobrecupo de ${attended - seats} persona(s)` : attended === seats ? 'Cupos utilizados al 100%' : `${seats - attended} cupo(s) disponibles al cierre`
+    return { invited, attended, seats, attendanceRate, occupancyRate, attendanceReading, capacityReading }
+  })
   conflictEvent = computed(() => ({ nombre: 'Reinducción SG-SST', fecha: this.ev()?.fecha || '2026-08-10', hora: '8:00 a. m. – 10:00 a. m.', tipo: 'Asistencia obligatoria', personas: 'Daniel Marín, Laura Roldán y Sandra Roldán' }))
 
+  sessionTime(ses: any) { const ini = ses.ini || ses.horaInicio || '—'; const fin = ses.fin || ses.horaFin || '—'; return `${ini} – ${fin}` }
+  closureLabel() { return this.ev()?.cierre?.resultado === 'satisfactorio' ? 'Cierre satisfactorio' : 'Cierre no satisfactorio' }
+  closureDate() { const ts = this.ev()?.cierre?.registradoAt; if (!ts) return '—'; try { return new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ts)) } catch { return ts } }
+  closureOwner() { const id = this.ev()?.cierre?.registradoPor || ''; return USERS[id]?.nombre || id || '—' }
   toggleSel = (id: string, checked: boolean) => this.selected.update((s) => (checked ? [...s, id] : s.filter((x) => x !== id)))
   userOf(en: any) { return USERS[en.userId] || {} }
   attOf(userId: string) { return this.attendance().find((a) => a.userId === userId) }

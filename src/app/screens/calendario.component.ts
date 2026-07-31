@@ -312,7 +312,7 @@ function itemFromEvent(event: GcoEvent, index: number, visibleMonth: Date): Cale
             <div class="flex flex-wrap gap-2">
               <app-chip *ngIf="eventById(selected().id).estado === 'inscripciones_abiertas'" tone="green">Inscripción activa</app-chip>
               <app-chip *ngIf="isMandatory(eventById(selected().id))" tone="amber">Asistencia obligatoria</app-chip>
-              <app-chip *ngIf="currentEnrollment()" tone="blue">{{ currentEnrollment().estadoCupo === 'aprobado' ? 'Inscrito · Cupo confirmado' : 'Ya estás inscrito' }}</app-chip>
+              <app-chip *ngIf="currentEnrollment()" [tone]="currentEnrollment().approvalState === 'pendiente' ? 'amber' : currentEnrollment().approvalState === 'rechazado' || currentEnrollment().approvalState === 'rechazada' ? 'red' : 'blue'">{{ enrollmentStatusLabel(currentEnrollment()) }}</app-chip>
               <app-chip *ngIf="!currentEnrollment() && isInvited(eventById(selected().id))" tone="purple">Invitado por el área promotora</app-chip>
             </div>
             <div class="rounded-[12px] border p-4" style="border-color:var(--gco-border)">
@@ -516,6 +516,14 @@ export class CalendarioComponent {
     return (model.invitadosIds || []).includes(this.userId()) || (model.invitadosCorreos || []).includes(currentUser?.correo)
   }
   personalEnrollment = (eventId: string) => this.enrollments().find((en) => en.eventId === eventId && en.userId === this.userId() && en.estadoInscripcion !== 'cancelado')
+  enrollmentStatusLabel(enrollment: any): string {
+    if (!enrollment) return ''
+    if (enrollment.approvalState === 'pendiente') return 'Participación pendiente de aprobación del líder'
+    if (enrollment.approvalState === 'rechazado' || enrollment.approvalState === 'rechazada' || enrollment.estadoCupo === 'rechazado') return 'Participación rechazada por el líder'
+    if (enrollment.approvalState === 'aprobado' || enrollment.approvalState === 'aprobada' || enrollment.estadoCupo === 'aprobado') return 'Participación aprobada por el líder'
+    if (enrollment.approvalState === 'no_requiere') return 'Participación confirmada'
+    return 'Participación registrada'
+  }
   personalStatusKey(event: any): string {
     if (!event) return 'proximo'
     if (event.estado === 'cancelado') return 'cancelado'
