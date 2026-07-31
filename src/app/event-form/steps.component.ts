@@ -86,10 +86,11 @@ export class EfBasicInfoComponent {
           <b class="text-sm">Permisos para invitados definidos</b>
           <p class="text-xs mt-1">Agrupa a las personas seleccionadas por área o cargo y asigna cada grupo al líder o aprobador correspondiente. Las solicitudes se enviarán únicamente después de que For+ apruebe el evento.</p>
         </div>
-        <ef-field label="¿Requieres aprobación para algunas de estas personas?">
-          <ef-radio-cards [value]="m.requiereAprobacionInvitados ? 'si' : 'no'" (valueChange)="setRequiresApproval($event)" [options]="siNo" />
-        </ef-field>
-        <ng-container *ngIf="m.requiereAprobacionInvitados">
+        <div class="rounded-lg bg-white border p-3 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div><b>Configura los grupos que requieren aprobación</b><div class="mt-1" style="color:var(--gco-text-3)">Selecciona personas, asígnalas a un líder o aprobador y crea tantos grupos como necesites. Si nadie requiere aprobación, puedes continuar sin crear grupos.</div></div>
+          <span class="rounded-full px-3 py-1 font-bold" style="background:var(--gco-green-soft);color:var(--gco-green-dark)">{{ groups().length }} grupo(s) configurado(s)</span>
+        </div>
+        <ng-container>
           <div class="grid sm:grid-cols-2 gap-3">
             <ef-field label="Filtrar por área"><select class="in" [(ngModel)]="approvalArea"><option value="todas">Todas</option><option *ngFor="let a of approvalAreas()" [value]="a">{{ a }}</option></select></ef-field>
             <ef-field label="Filtrar por cargo"><select class="in" [(ngModel)]="approvalCargo"><option value="todos">Todos</option><option *ngFor="let c of approvalCargos()" [value]="c">{{ c }}</option></select></ef-field>
@@ -311,7 +312,7 @@ function EfPeopleSelectorRef() {
       <ef-field label="Modalidad" [required]="true" [error]="errors['modalidad']">
         <ef-radio-cards [value]="m.modalidad" (valueChange)="setModalidad($event)" [options]="modalidadOpts" [cols]="3" />
       </ef-field>
-      <ef-field label="¿El espacio requiere varias sesiones?">
+      <ef-field label="¿El espacio requiere varias sesiones?" hint="Selecciona Sí para habilitar automáticamente una segunda sesión y agregar todas las que necesites.">
         <ef-radio-cards [value]="multi() ? 'si' : 'no'" (valueChange)="setMulti($event)" [options]="noSi" />
       </ef-field>
       <div class="space-y-3">
@@ -351,7 +352,12 @@ export class EfScheduleComponent {
   conflicts = () => detectConflicts(this.m)
   hasScheduled = () => this.m.sesiones.some((s) => s.fecha && s.ini && s.fin)
   setMulti(v: string) {
-    this.patch.emit({ estructura: v === 'si' ? 'programa_secuencial' : 'sesion_unica', sesiones: v === 'si' ? this.m.sesiones : [this.m.sesiones[0] || newSession(1)] })
+    const wantsMultiple = v === 'si'
+    const current = this.m.sesiones.length ? this.m.sesiones : [newSession(1)]
+    const sessions = wantsMultiple
+      ? (current.length >= 2 ? current : [...current, newSession(2)])
+      : [current[0]]
+    this.patch.emit({ estructura: wantsMultiple ? 'programa_secuencial' : 'sesion_unica', sesiones })
   }
   patchSession(id: string, p: Partial<FormSession>) {
     this.patch.emit({
