@@ -40,9 +40,9 @@
     "@angular/build": "^22.0.6",
     "@angular/cli": "^22.0.6",
     "@angular/compiler-cli": "^22.0.6",
-    "@tailwindcss/postcss": "^4.3.3",
+    "@tailwindcss/postcss": "^4.3.2",
     "@types/luxon": "^3.7.2",
-    "postcss": "^8.5.25",
+    "postcss": "8.5.16",
     "tailwindcss": "^4.3.2",
     "typescript": "~6.0.3"
   }

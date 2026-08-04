@@ -264,7 +264,6 @@ export interface EventModel {
   grabacion: boolean
   controlAsistencia: boolean
   metodoAsistencia: string
-  encuestaSatisfaccion: boolean
   // Paso 7
   speaker: string
   speakerCargo: string
@@ -276,7 +275,6 @@ export interface EventModel {
   asunto: string
   cuerpo: string
   instrucciones: string
-  citacionModo: string
   organizador: string
   crearTeams: boolean
   recordatorios: boolean
@@ -418,7 +416,6 @@ export function emptyEventModel(id: string, periodo: Period, user: User): EventM
     grabacion: false,
     controlAsistencia: true,
     metodoAsistencia: "Manual",
-    encuestaSatisfaccion: true,
     speaker: "",
     speakerCargo: "",
     requierePieza: false,
@@ -429,7 +426,6 @@ export function emptyEventModel(id: string, periodo: Period, user: User): EventM
     asunto: "",
     cuerpo: "",
     instrucciones: "",
-    citacionModo: "automatica",
     organizador: user.nombre,
     crearTeams: false,
     recordatorios: true,
@@ -560,7 +556,7 @@ export function horasPersona(m: EventModel): number {
   return Math.round(totalDuration(m) * targetPopulation(m) * 100) / 100
 }
 
-/** % de la capacidad mensual (20 h) por persona que consume el evento. */
+/** % de la capacidad mensual derivada del parámetro anual vigente que consume el evento. */
 export function saturacionPct(m: EventModel): number {
   return Math.round((totalDuration(m) / CAPACIDAD_MENSUAL_HORAS) * 100)
 }

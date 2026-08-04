@@ -20,7 +20,7 @@ import {
   imports: [CommonModule, PageHeaderComponent, CardComponent, BtnComponent, BtnSoftComponent],
   template: `
     <app-page-header title="Aprobaciones e histórico de mi equipo" sub="Solo ves eventos en los que tus talentos fueron invitados o se inscribieron, y las solicitudes de aprobación asignadas a tu correo.">
-      <app-btn-soft right (click)="exportCsv()">Exportar CSV</app-btn-soft>
+      <app-btn-soft right (click)="exportExcel()">Exportar Excel</app-btn-soft>
     </app-page-header>
 
     <app-card class="p-5 mb-4" style="display:block">
@@ -147,12 +147,13 @@ export class ApprovalsScreenComponent {
     this.store.respondApproval(id, this.vm().currentUserCorreo, f.fecha && f.hora ? 'reprogramada' : 'rechazada', f.obs, f.fecha || undefined, f.hora || undefined)
     this.rejectOpen.set(null)
   }
-  exportCsv() {
+  exportExcel() {
     const rows = this.vm().rows
-    const csv = ['Colaborador,Evento,Periodo,Tipo,Obligatorio,Horas,Aprobacion,Asistencia', ...rows.map((x) => [
-      USERS[x.en.userId]?.nombre, x.ev?.nombre, x.ev?.periodo, x.ev?.tipo ? ACT[x.ev.tipo as ActivityType][0] : '', (x.ev?.model as any)?.obligatorio ? 'Sí' : 'No', x.hours, x.ap?.estado || x.en.approvalState, x.at?.estado || 'Pendiente',
-    ].map((v) => `"${String(v ?? '').replaceAll('"', '""')}"`).join(','))].join('\n')
-    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'historico-equipo.csv'; a.click()
+    const headers = ['Colaborador','Evento','Periodo','Tipo','Obligatorio','Horas','Aprobación','Asistencia']
+    const body = rows.map((x) => [USERS[x.en.userId]?.nombre, x.ev?.nombre, x.ev?.periodo, x.ev?.tipo ? ACT[x.ev.tipo as ActivityType][0] : '', (x.ev?.model as any)?.obligatorio ? 'Sí' : 'No', x.hours, x.ap?.estado || x.en.approvalState, x.at?.estado || 'Pendiente'])
+    const esc = (v: any) => String(v ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    const html = `<html><head><meta charset="utf-8"></head><body><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map(r=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([html], { type: 'application/vnd.ms-excel;charset=utf-8' })); a.download = 'historico-equipo.xls'; a.click(); URL.revokeObjectURL(a.href)
   }
 }
 
@@ -599,17 +600,23 @@ export class AnalyticsScreenComponent {
       <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="calendar-check" [size]="18"></app-icon><h3 class="font-bold">Periodos</h3></div>
         <div *ngFor="let p of periods()" class="py-3 border-b text-sm"><div class="flex justify-between"><b>{{ p.nombre }}</b><app-chip [tone]="p.estado === 'activo' ? 'green' : 'neutral'">{{ p.estado }}</app-chip></div><div class="text-xs mt-1" style="color:var(--gco-text-2)">Inscripción: {{ p.fechaAperturaInscripcion }} → {{ p.fechaCierreInscripcion }}</div></div>
       </app-card>
-      <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="gauge" [size]="18"></app-icon><h3 class="font-bold">Estándares de capacidad</h3></div>
-        <div *ngFor="let x of standards()" class="rounded-lg p-4" style="background:var(--gco-surface-2)"><b>{{ x.nombre }}</b><div class="text-xs mt-2">{{ x.horasMensuales }} h/mes · {{ x.horasAnuales }} h/año</div><div class="text-xs">Preventivo desde {{ x.umbralPreventivo }}% · Crítico desde {{ x.umbralSobreCapacidad }}%</div></div>
+      <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="gauge" [size]="18"></app-icon><h3 class="font-bold">Capacidad administrada por For+</h3></div>
+        <div class="rounded-lg p-4 mb-3" style="background:var(--gco-surface-2)"><b>Horas anuales permitidas por colaborador</b><div class="flex gap-2 mt-3"><input #annual type="number" min="1" [value]="policy()?.horasAnualesPorColaborador || 240" class="in"/><button class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)" (click)="savePolicy(+annual.value)">Guardar</button></div><p class="text-xs mt-2">For+ define este valor por año. El equivalente mensual se calcula para la radiografía de capacidad.</p></div>
+        <div *ngFor="let x of standards()" class="rounded-lg p-4" style="background:var(--gco-surface-2)"><b>{{ x.nombre }}</b><div class="text-xs mt-2">{{ x.horasMensuales }} h/mes · {{ x.horasAnuales }} h/año</div></div>
       </app-card>
     </div>
+    <app-card class="p-5 mt-4" style="display:block"><h3 class="font-bold mb-1">Horas proyectadas anuales por área promotora</h3><p class="text-xs mb-4">El área registra la meta al crearse; únicamente For+ puede administrarla y editarla para el año actual.</p><div class="space-y-2"><div *ngFor="let x of areaCapacities()" class="grid grid-cols-[1fr_90px_130px_auto] gap-2 items-center rounded-lg p-3" style="background:var(--gco-surface-2)"><b class="text-sm">{{x.area}}</b><span class="text-xs">{{x.ano}}</span><input #hours type="number" min="0" [value]="x.horasProyectadasAnuales" class="in"/><button class="px-3 py-2 rounded-lg text-xs font-bold border bg-white" (click)="saveArea(x.area,x.ano,+hours.value)">Guardar</button></div></div></app-card>
     <app-card class="p-5 mt-4" style="display:block"><h3 class="font-bold mb-3">Catálogos configurables</h3><div class="flex flex-wrap gap-2"><app-chip *ngFor="let x of catalogos" tone="blue">{{ x }}</app-chip></div></app-card>`,
 })
 export class AdministrationScreenComponent {
-  catalogos = ['Usuarios y permisos', 'Áreas promotoras', 'Tipologías y subtipos', 'Táctica', 'Comunicaciones', 'Plantillas de notificación', 'Encuestas']
+  catalogos = ['Usuarios y permisos', 'Áreas promotoras', 'Tipologías y subtipos', 'Táctica', 'Comunicaciones', 'Plantillas de notificación']
   constructor(public store: GcoStore) {}
   periods = computed(() => this.store.state().periodConfigurations)
   standards = computed(() => this.store.state().capacityStandards)
+  areaCapacities = computed(() => this.store.state().promoterAreaCapacities)
+  policy = computed(() => this.store.state().capacityPolicies.find((x:any) => x.ano === 2026))
+  saveArea(area:string, ano:number, horas:number) { this.store.updatePromoterAreaCapacity(area, ano, horas, this.store.state().session.userId) }
+  savePolicy(horas:number) { this.store.updateCollaboratorAnnualCapacity(2026, horas, this.store.state().session.userId) }
 }
 
 /* =========================================================================
@@ -638,36 +645,6 @@ export class AuditScreenComponent {
     const qq = this.q().toLowerCase()
     return audit.filter((a) => `${a.actor} ${a.action} ${a.entity} ${a.entityId}`.toLowerCase().includes(qq))
   })
-}
-
-/* =========================================================================
-   Citaciones
-   ========================================================================= */
-@Component({
-  selector: 'app-citations-screen',
-  standalone: true,
-  imports: [CommonModule, PageHeaderComponent, CardComponent, BtnComponent],
-  template: `
-    <app-page-header title="Citaciones" sub="Prepara, envía y controla citaciones de personas con cupo asignado."></app-page-header>
-    <div class="grid lg:grid-cols-3 gap-4">
-      <app-card class="p-5 lg:col-span-2" style="display:block"><h3 class="font-bold mb-4">Pendientes de citar</h3>
-        <div *ngFor="let en of vm().eligible" class="flex items-center justify-between py-3 border-b"><div><b>{{ nombre(en.userId) }}</b><div class="text-xs">{{ evName(en.eventId) }}</div></div><app-btn [sm]="true" (click)="send(en)">Enviar citación</app-btn></div>
-        <p *ngIf="!vm().eligible.length" class="text-sm">No hay personas pendientes.</p>
-      </app-card>
-      <app-card class="p-5" style="display:block"><h3 class="font-bold mb-4">Estados</h3><div *ngFor="let st of estados" class="flex justify-between py-2 text-sm"><span>{{ st }}</span><b>{{ countBy(st) }}</b></div></app-card>
-    </div>`,
-})
-export class CitationsScreenComponent {
-  estados = ['enviada', 'error', 'programada', 'cancelada']
-  constructor(public store: GcoStore) {}
-  nombre = (id: string) => USERS[id]?.nombre || id
-  evName = (id: string) => this.store.state().events.find((x) => x.id === id)?.nombre || ''
-  countBy = (st: string) => this.store.state().citations.filter((c) => c.estado === st).length
-  vm = computed(() => {
-    const s = this.store.state()
-    return { eligible: s.enrollments.filter((e) => e.estadoCupo === 'aprobado' && e.estadoCitacion !== 'enviada'), actor: s.session.userId }
-  })
-  send(en: any) { this.store.createCitations(en.eventId, [en.id], this.vm().actor, { tipo: 'automatica', link: 'https://teams.microsoft.com/' } as any) }
 }
 
 /* =========================================================================

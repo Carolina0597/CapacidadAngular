@@ -559,7 +559,7 @@ const CONV: Record<string, string> = {
       <div class="rounded-[12px] p-3.5" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
         <div class="flex items-center justify-between mb-1.5"><span class="text-[11.5px] font-semibold" style="color:var(--gco-text-2)">Saturación estimada</span><app-chip [tone]="satTone()">{{ sat() }}% / mes-persona</app-chip></div>
         <div class="h-2 rounded-full overflow-hidden" style="background:var(--gco-border)"><div class="h-full rounded-full transition-all" [style.width.%]="minSat()" [style.background]="satBar()"></div></div>
-        <p class="text-[10.5px] mt-1.5" style="color:var(--gco-text-3)">Sobre la capacidad mensual de 20 h por persona (Ley 1857).</p>
+        <p class="text-[10.5px] mt-1.5" style="color:var(--gco-text-3)">Sobre la capacidad mensual derivada del parámetro anual vigente administrado por For+.</p>
       </div>
 
       <div>

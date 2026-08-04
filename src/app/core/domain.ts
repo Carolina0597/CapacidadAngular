@@ -312,6 +312,8 @@ export interface GcoEvent {
   /** Modelo completo del formulario cuando el evento fue creado desde la app. */
   model: Record<string, unknown> | null
   traza: TraceEntry[]
+  /** Conserva la planeación original para analítica de saturación, sin cargar horas al colaborador. */
+  reprogramaciones?: EventRescheduleRecord[]
 }
 
 export interface AccessRequest {
@@ -354,8 +356,8 @@ export interface Grant {
 }
 
 export type EnrollmentApprovalState = "no_requiere" | "pendiente" | "aprobada" | "rechazada"
-export type EnrollmentStatus = "inscrito" | "cancelado" | "lista_espera" | "confirmado" | "rechazado"
-export type SeatStatus = "sin_asignar" | "aprobado" | "lista_espera" | "rechazado" | "liberado" | "pendiente"
+export type EnrollmentStatus = "inscrito" | "cancelado" | "confirmado" | "rechazado"
+export type SeatStatus = "sin_asignar" | "aprobado" | "rechazado" | "liberado" | "pendiente"
 export type CitationStatus = "pendiente" | "programada" | "enviada" | "parcial" | "error" | "cancelada"
 export type AttendanceStatus = "pendiente" | "asistio" | "no_asistio" | "parcial" | "excusado" | "cancelo_previamente"
 
@@ -390,7 +392,6 @@ export interface Enrollment {
   eventoCruceNombre?: string
   approvalState: EnrollmentApprovalState
   estadoCupo: SeatStatus
-  posicionListaEspera?: number
   motivoRechazo?: string
   fechaCancelacion?: string
   motivoCancelacion?: string
@@ -447,11 +448,6 @@ export interface Attendance {
   minutosAsistidos: number; justificacion?: string; evidencia?: string; fuente: "manual" | "excel" | "teams" | "qr"
   fechaRegistro: string; registradoPor: string
 }
-export interface SatisfactionResponse {
-  id: string; eventId: string; userId: string; satisfaccionGeneral: number; pertinencia: number
-  aplicabilidad: number; facilitador: number; organizacion: number; duracion: number; recomendacion: number
-  comentario?: string; cumplimientoObjetivo: number; fechaRespuesta: string
-}
 export interface TacticalValidation {
   id: string; eventId: string; enrollmentId: string; userId: string; grupoOperativo?: string
   responsableId: string; estado: "pendiente" | "autorizada" | "no_autorizada"; fechaSolicitud: string
@@ -466,6 +462,35 @@ export interface CapacityStandard {
   umbralSaludable: number; umbralPreventivo: number; umbralAltaSaturacion: number; umbralSobreCapacidad: number
   vigenciaInicio: string; vigenciaFin?: string
 }
+
+export interface PromoterAreaCapacity {
+  id: string
+  area: string
+  ano: number
+  horasProyectadasAnuales: number
+  createdByArea: boolean
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface CapacityPolicy {
+  ano: number
+  horasAnualesPorColaborador: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface EventRescheduleRecord {
+  fromPeriod: string
+  toPeriod: string
+  originalDate?: string
+  newDate?: string
+  plannedHours: number
+  reason: string
+  recordedAt: string
+  recordedBy: string
+}
+
 export interface PeriodConfiguration {
   id: string; nombre: string; mes: number; ano: number; fechaLimiteRegistro: string; fechaRevisionForPlus: string
   fechaPublicacion: string; fechaAperturaInscripcion: string; fechaCierreInscripcion: string; fechaLimiteCupos: string
@@ -525,10 +550,11 @@ export interface GcoState {
   approvals: ApprovalRequest[]
   citations: Citation[]
   attendance: Attendance[]
-  satisfaction: SatisfactionResponse[]
   tacticalValidations: TacticalValidation[]
   publications: Publication[]
   capacityStandards: CapacityStandard[]
+  promoterAreaCapacities: PromoterAreaCapacity[]
+  capacityPolicies: CapacityPolicy[]
   periodConfigurations: PeriodConfiguration[]
   notifications: Notification[]
   audit: AuditEntry[]
@@ -1037,10 +1063,15 @@ export function seed(): GcoState {
       { id:"ATT-FIN-5", eventId:"EVT-2026-0186", sessionId:"principal", userId:"mario", estado:"no_asistio", minutosAsistidos:0, justificacion:"Novedad operativa", fuente:"manual", fechaRegistro:"2026-08-21T17:14:00Z", registradoPor:"carolina" },
       { id:"ATT-FIN-6", eventId:"EVT-2026-0186", sessionId:"principal", userId:"juliana", estado:"asistio", minutosAsistidos:110, fuente:"teams", fechaRegistro:"2026-08-21T17:15:00Z", registradoPor:"carolina" }
     ],
-    satisfaction: [],
     tacticalValidations: [],
     publications: [],
     capacityStandards: [{ id: "STD-1", nombre: "Estándar corporativo", horasAnuales: 240, horasMensuales: 20, poblacionAplicable: "Todos", umbralSaludable: 60, umbralPreventivo: 80, umbralAltaSaturacion: 100, umbralSobreCapacidad: 101, vigenciaInicio: "2026-01-01" }],
+    promoterAreaCapacities: [
+      { id: "CAP-AREA-1", area: "Cumplimiento", ano: 2026, horasProyectadasAnuales: 120, createdByArea: true, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" },
+      { id: "CAP-AREA-2", area: "Seguridad de la Información", ano: 2026, horasProyectadasAnuales: 96, createdByArea: true, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" },
+      { id: "CAP-AREA-3", area: "For+ / Formación", ano: 2026, horasProyectadasAnuales: 180, createdByArea: true, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" }
+    ],
+    capacityPolicies: [{ ano: 2026, horasAnualesPorColaborador: 240, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" }],
     periodConfigurations: PERIODOS.map((nombre, i) => ({ id: `PER-${i+1}`, nombre, mes: 7+i, ano: 2026, fechaLimiteRegistro: `2026-${String(6+i).padStart(2,"0")}-30`, fechaRevisionForPlus: `2026-${String(7+i).padStart(2,"0")}-02`, fechaPublicacion: `2026-${String(7+i).padStart(2,"0")}-05`, fechaAperturaInscripcion: `2026-${String(7+i).padStart(2,"0")}-05`, fechaCierreInscripcion: `2026-${String(7+i).padStart(2,"0")}-15`, fechaLimiteCupos: `2026-${String(7+i).padStart(2,"0")}-18`, fechaLimiteCitacion: `2026-${String(7+i).padStart(2,"0")}-20`, fechaLimiteCierre: `2026-${String(8+i).padStart(2,"0")}-05`, estado: i < 2 ? "activo" : "borrador" })),
     notifications: [
       { esPlantilla:true, processOrder:1, processLabel:"Solicitud de acceso", ...no("evento_recibido", Role.ForPlus, "📥 Nueva solicitud de acceso", "Daniel Marín solicitó acceso a la comunidad Agilismo (Vía Jay).", true, false, "SOL-2026-0007"), destinatarioCorreo:"forplus@sistecredito.com", remitente:"Gestión de Capacidad Organizacional", asunto:"📥 Nueva solicitud de acceso · Agilismo (Vía Jay)", activador:"Un colaborador completa el formulario y envía la solicitud de acceso.", preheader:"Revisa comunidad, permisos solicitados y vigencia propuesta.", cuerpo:`Hola equipo For+ 👋
@@ -1151,11 +1182,6 @@ Te informamos que Daniel Marín ya tiene confirmada su participación en el even
 🕘 Hora: 9:00 a. m. a 11:00 a. m.
 
 Si identificas alguna novedad, por favor revísala con el talento y hazla llegar oportunamente al área promotora.`, ctaLabel:"Ver evento" },
-      { esPlantilla:true, processOrder:16, processLabel:"Citación", ...no("informativa", Role.Colaborador, "📨 Citación enviada", "Ya te enviamos la citación del evento.", false, false, "EVT-2026-0173"), destinatarioCorreo:"daniel.marin@sistecredito.com", remitente:"Gestión de Capacidad Organizacional", asunto:"📨 Citación del evento · Actualización de procesos", activador:"El área promotora genera y envía las citaciones a los asistentes confirmados.", preheader:"Consulta lugar, enlace o instrucciones del evento.", cuerpo:`Hola Daniel 👋
-
-Ya te enviamos la citación del evento Actualización de procesos 📨
-
-Allí encontrarás la información principal para tu asistencia: fecha, hora, lugar o enlace de conexión, según aplique.`, ctaLabel:"Ver citación" },
       { esPlantilla:true, processOrder:17, processLabel:"Recordatorio", ...no("recordatorio", Role.Colaborador, "⏰ Recordatorio de evento", "Tu evento inicia próximamente.", false, false, "EVT-2026-0173"), destinatarioCorreo:"daniel.marin@sistecredito.com", remitente:"Gestión de Capacidad Organizacional", asunto:"⏰ Recordatorio · Tu evento se acerca", activador:"Se alcanza la anticipación configurada para el recordatorio.", preheader:"Revisa fecha, hora y lugar antes del evento.", cuerpo:`Hola Daniel 👋
 
 Te recordamos que tu evento se acerca ⏰

@@ -579,7 +579,7 @@ export class CalendarioComponent {
     if (!event) return
     const sessionIds = this.selectedSessions().length ? this.selectedSessions() : (event.sesiones || []).map((session: any) => session.id || session.nombre)
     if (hasUserScheduleConflict(event, this.userId(), this.events(), this.enrollments())) {
-      this.feedback.set('No puedes inscribirte todavía: ya tienes otro evento o citación en la misma fecha y hora.')
+      this.feedback.set('No puedes inscribirte todavía: ya tienes otro evento en la misma fecha y hora.')
       return
     }
     const result = this.store.enroll(event.id, this.userId(), sessionIds, { confirmaDisponibilidad: true, aceptaPoliticaCancelacion: true, aceptaNoGarantiaCupo: true } as any)

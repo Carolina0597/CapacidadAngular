@@ -66,20 +66,9 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
               </div>
             </div>
 
-            <!-- Rol -->
-            <div class="relative" data-menu>
-              <button type="button" (click)="roleOpen.set(!roleOpen())" class="fx inline-flex items-center gap-2 rounded-[10px] px-3 py-2 text-[13px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text)">
-                <app-icon name="user-cog" [size]="15" style="color:var(--gco-navy)"></app-icon><span class="hidden sm:inline">{{ roleLabel[role()] }}</span><app-icon name="chevron-down" [size]="14" style="color:var(--gco-text-3)"></app-icon>
-              </button>
-              <div *ngIf="roleOpen()" class="absolute right-0 mt-1.5 w-56 py-1.5 pop" style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-pop);z-index:40">
-                <div class="px-3 py-1 text-[11px] font-semibold uppercase" style="color:var(--gco-text-3)">Elige cómo quieres entrar</div>
-                <div class="px-3 pb-1 text-[10px]" style="color:var(--gco-text-3)">Tu vista personal de colaborador y los roles adicionales asignados.</div>
-                <button *ngFor="let r of user().roles" type="button" (click)="changeRole(r)" class="fx w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[color:var(--gco-surface-2)]" style="color:var(--gco-text)">
-                  <span><span class="block">{{ roleLabel[r] }}</span><span class="block text-[10px]" style="color:var(--gco-text-3)">{{ r === RoleEnum.Colaborador ? 'Mi experiencia personal' : 'Rol adicional · ' + user().area }}</span></span>
-                  <app-icon *ngIf="r === role()" name="check" [size]="14" style="color:var(--gco-green-dark)"></app-icon>
-                </button>
-              </div>
-            </div>
+            <span class="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-[10px] text-[12px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text-2)">
+              <app-icon name="shield-check" [size]="15" style="color:var(--gco-green-dark)"></app-icon>Opciones habilitadas según tus permisos
+            </span>
 
             <span class="hidden md:inline-block w-px h-6 mx-1" style="background:var(--gco-border)"></span>
             <button type="button" (click)="notifOpen.set(true)" class="fx relative p-2 rounded-lg" style="color:var(--gco-text-2)">
@@ -129,18 +118,31 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
             <app-icon name="calendar-plus" [size]="17" [strokeWidth]="2.2"></app-icon>{{ createEvent.label }}
           </a>
         </div>
-        <nav class="flex-1 overflow-y-auto nsc px-3 pb-4 space-y-4">
-          <div *ngFor="let g of groups()">
-            <div class="px-3 mb-1.5 text-[10px] font-bold uppercase" style="color:var(--gco-navy-muted);letter-spacing:0.08em">{{ g.group }}</div>
-            <div class="space-y-1">
-              <a *ngFor="let item of g.items" [routerLink]="item.href"
-                class="fx group w-full flex items-center gap-3 rounded-[10px] pl-3 pr-2.5 py-2.5 text-[13.5px] font-medium transition-colors"
-                [ngStyle]="item.key === activeKey() ? { background: 'var(--gco-green)', color: '#fff', fontWeight: 600 } : { color: 'var(--gco-navy-text)' }"
-                [class.hover:bg-white]="item.key !== activeKey()">
-                <app-icon [name]="item.icon" [size]="17" [strokeWidth]="item.key === activeKey() ? 2.4 : 1.9" [style.color]="item.key === activeKey() ? '#fff' : 'var(--gco-navy-muted)'"></app-icon>
-                <span class="truncate">{{ item.label }}</span>
-                <span *ngIf="!realScreens.includes(item.key)" class="ml-auto text-[8.5px] font-bold px-1.5 py-0.5 rounded-full tracking-wide" [style.background]="item.key === activeKey() ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.07)'" [style.color]="item.key === activeKey() ? '#fff' : 'var(--gco-navy-muted)'">PRONTO</span>
-              </a>
+        <nav class="flex-1 overflow-y-auto nsc px-3 pb-4">
+          <div class="px-3 mb-2 text-[10px] font-bold uppercase" style="color:var(--gco-navy-muted);letter-spacing:0.08em">Menú</div>
+          <button type="button" (click)="radarOpen.set(!radarOpen())" class="fx w-full flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[13.5px] font-semibold" style="color:var(--gco-navy-text);background:rgba(255,255,255,.06)">
+            <app-icon name="target" [size]="17" style="color:var(--gco-navy-muted)"></app-icon>
+            <span class="flex-1 text-left">Radar de competencias</span>
+            <app-icon [name]="radarOpen() ? 'chevron-up' : 'chevron-down'" [size]="15"></app-icon>
+          </button>
+          <div *ngIf="radarOpen()" class="mt-1 ml-4 pl-3" style="border-left:1px solid var(--gco-navy-line)">
+            <button type="button" (click)="gcoOpen.set(!gcoOpen())" class="fx w-full flex items-center gap-2 rounded-[9px] px-2.5 py-2 text-[12.5px] font-semibold" style="color:var(--gco-navy-text)">
+              <app-icon name="gauge" [size]="15" style="color:var(--gco-green)"></app-icon>
+              <span class="flex-1 text-left">Gestión de capacidad organizacional</span>
+              <app-icon [name]="gcoOpen() ? 'chevron-up' : 'chevron-down'" [size]="14"></app-icon>
+            </button>
+            <div *ngIf="gcoOpen()" class="mt-1 space-y-3">
+              <div *ngFor="let g of groups()">
+                <div class="px-3 mb-1 text-[9px] font-bold uppercase" style="color:var(--gco-navy-muted);letter-spacing:.07em">{{ g.group }}</div>
+                <div class="space-y-1">
+                  <a *ngFor="let item of g.items" [routerLink]="item.href"
+                    class="fx group w-full flex items-center gap-2.5 rounded-[9px] pl-3 pr-2 py-2 text-[12.5px] font-medium transition-colors"
+                    [ngStyle]="item.key === activeKey() ? { background: 'var(--gco-green)', color: '#fff', fontWeight: 600 } : { color: 'var(--gco-navy-text)' }">
+                    <app-icon [name]="item.icon" [size]="15" [strokeWidth]="item.key === activeKey() ? 2.3 : 1.8" [style.color]="item.key === activeKey() ? '#fff' : 'var(--gco-navy-muted)'"></app-icon>
+                    <span class="truncate">{{ item.label }}</span>
+                  </a>
+                </div>
+              </div>
             </div>
           </div>
         </nav>
@@ -169,6 +171,8 @@ export class AppShellComponent implements OnInit {
   roleOpen = signal(false)
   perOpen = signal(false)
   loginOpen = signal(false)
+  radarOpen = signal(true)
+  gcoOpen = signal(true)
   private currentUrl = signal('/')
 
   constructor(private store: GcoStore, private router: Router) {}

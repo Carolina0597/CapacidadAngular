@@ -1,4 +1,6 @@
+/* Tailwind CSS v4 — entrada única (reemplaza a @tailwind base/components/utilities de v3). */
 @import "tailwindcss";
+
 /* Compat v3→v4: en v4 el color de borde por defecto pasó a currentColor.
  * El diseño original usa la utilidad `border` sin color explícito, así que
  * restauramos el gris del token para no alterar ningún borde existente. */
