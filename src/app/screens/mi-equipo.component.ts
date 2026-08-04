@@ -2,7 +2,7 @@ import { Component, computed, signal } from '@angular/core'
 import { CommonModule } from '@angular/common'
 import { IconComponent } from '../ui/icon.component'
 import { PageHeaderComponent, CardComponent, BtnComponent, BtnSoftComponent, ChipComponent, ModalComponent } from '../ui/ui'
-import { ACT, CAPACIDAD_MENSUAL_HORAS, TEAM_RISK_LABEL, USERS, teamRisk } from '../core/domain'
+import { ACT, CAPACIDAD_MENSUAL_HORAS, TEAM_RISK_LABEL, USERS, teamRisk, type ActivityType } from '../core/domain'
 import { GcoStore, sel } from '../core/store'
 
 const palette = ['#2563eb', '#65a30d', '#f59e0b', '#7c3aed', '#0891b2', '#e11d48']
@@ -94,7 +94,7 @@ export class MiEquipoComponent {
     const events = ens.map((en) => ({ en, ev: s.events.find((e) => e.id === en.eventId), at: s.attendance.find((a) => a.eventId === en.eventId && a.userId === en.userId) }))
     const projected = events.reduce((a, x) => a + (Math.max(0, Number(x.en.capacidadProyectada || 0) - Number(x.en.capacidadAntes || 0)) || 2), member.horasMes)
     const executed = events.reduce((a, x) => a + (x.at && ['asistio', 'parcial'].includes(x.at.estado) ? Number(x.at.minutosAsistidos || 0) / 60 : 0), Math.max(0, member.horasMes - 3))
-    const categories = events.reduce((acc: Record<string, number>, x) => { const k = x.ev?.tipo ? ACT[x.ev.tipo][0] : 'Otros'; acc[k] = (acc[k] || 0) + 2; return acc }, {})
+    const categories = events.reduce((acc: Record<string, number>, x) => { const k = x.ev?.tipo ? ACT[x.ev.tipo as ActivityType][0] : 'Otros'; acc[k] = (acc[k] || 0) + 2; return acc }, {})
     const [risk, tone] = teamRisk(projected)
     return { member, user: user!, events, projected, executed, categories, risk, tone }
   }))

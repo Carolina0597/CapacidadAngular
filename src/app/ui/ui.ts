@@ -221,7 +221,7 @@ export class LabelComponent { @Input() required = false }
   selector: 'app-text-input',
   standalone: true,
   imports: [FormsModule],
-  template: `<input [type]="type" [ngModel]="value" (ngModelChange)="valueChange.emit($event)" [placeholder]="placeholder || ''" class="w-full px-3 py-2 text-sm outline-none focus:ring-2" style="background:var(--gco-surface);border:1px solid var(--gco-border-strong);border-radius:10px;color:var(--gco-text)" />`,
+  template: `<input [type]="type" [ngModel]="value" (ngModelChange)="valueChange.emit($event)" [placeholder]="placeholder || ''" class="w-full px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-[#2fa24c]/40" style="background:var(--gco-surface);border:1px solid var(--gco-border-strong);border-radius:10px;color:var(--gco-text)" />`,
 })
 export class TextInputComponent {
   @Input() value = ''

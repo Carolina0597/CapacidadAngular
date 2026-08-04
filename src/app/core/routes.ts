@@ -1,5 +1,6 @@
 /* GCO · navegación por rol simplificada (Angular port)
- * Los iconos se representan como nombres kebab-case de lucide-angular. */
+ * Los iconos se representan como nombres kebab-case y los resuelve <app-icon>
+ * (ng-icons: packset Feather + SVG propios). Ver src/app/ui/icons.ts. */
 import { ROLE_BIT, type Role } from './domain'
 export interface RouteDef { key: string; label: string; icon: string; href: string; roles: number }
 export interface NavGroup { group: string; items: RouteDef[] }
