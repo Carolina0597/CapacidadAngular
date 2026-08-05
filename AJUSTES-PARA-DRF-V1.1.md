@@ -213,3 +213,20 @@ For+ abre Administración → selecciona el año → registra o edita el máximo
 **RF-APR-103.** El progreso de aprobación se actualiza con cada respuesta sin ocultar las anteriores. El Área Promotora puede consultar en una sola vista los aprobadores, sus decisiones, observaciones y propuestas de reprogramación.
 
 **Criterio de aceptación:** actualización inmediata de pendientes, aprobados y rechazados; histórico completo visible y no editable por el Área Promotora.
+
+# Complemento V23 — visibilidad de parametrización y datos de demostración
+
+## RF-ACC-013 — Acceso visible a la administración anual
+For+ dispone en el menú lateral de un botón desplegable denominado Administración. Dentro de este se presenta la opción Parámetros anuales de capacidad, que dirige a la pantalla donde se administran el máximo anual permitido por colaborador y las horas proyectadas anuales de las Áreas promotoras.
+
+Criterio de aceptación: la opción es visible únicamente para For+; se accede en máximo dos acciones desde cualquier pantalla; ambos parámetros están identificados como bloques independientes.
+
+## RF-CAP-152 — Pantalla unificada de bases anuales
+La pantalla Parámetros anuales de capacidad presenta separadamente: a) el máximo anual permitido por colaborador a nivel compañía, y b) las horas proyectadas por cada Área promotora y año. Cada bloque informa las métricas que dependen del parámetro y permite consultar y editar valores por año.
+
+Criterio de aceptación: For+ puede consultar y modificar ambos parámetros sin navegar a módulos distintos; cambiar un parámetro no modifica el otro; los valores se conservan de forma independiente por año.
+
+## Nota de datos de demostración
+En ambientes de demostración se debe disponer de al menos un evento por cada mes del año con estado personal Confirmar asistencia para un usuario Colaborador y un usuario Líder. Estos registros permiten probar navegación, filtros y confirmación sin depender de la fecha real. La permanencia artificial de la ventana activa aplica únicamente a datos de demostración y no modifica la regla productiva de cierre automático al finalizar la última sesión.
+
+Criterio de aceptación: al navegar por cada mes del año, los usuarios de demostración definidos encuentran al menos un evento en estado Confirmar asistencia; en producción no existe excepción al cierre por horario.

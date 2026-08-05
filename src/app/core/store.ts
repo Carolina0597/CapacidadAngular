@@ -322,6 +322,7 @@ export class GcoStore {
     const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
     const configured = ev.confirmacionAsistenciaHabilitada ?? !!(ev.model as any)?.confirmacionAsistenciaHabilitada
     if (!configured) return false
+    if ((ev.model as any)?.demoConfirmacionSiempreActiva === true) return true
     const sessions = ev.sesiones || []
     const last = sessions.length ? [...sessions].sort((a:any,b:any) => `${a.fecha}${a.fin || a.horaFin || ''}`.localeCompare(`${b.fecha}${b.fin || b.horaFin || ''}`)).at(-1) as any : null
     const date = last?.fecha || ev.fecha

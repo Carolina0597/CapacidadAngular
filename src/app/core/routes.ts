@@ -22,12 +22,13 @@ export const NAV: NavGroup[] = [
     { key: 'analitica', label: 'Analítica', icon: 'bar-chart-3', href: '/analitica', roles: R.for_plus },
   ] },
   { group: 'Accesos', items: [
+    { key: 'administracion', label: 'Parámetros anuales', icon: 'settings', href: '/administracion', roles: R.for_plus },
     { key: 'solicitar', label: 'Solicitar acceso', icon: 'shield-plus', href: '/solicitar-acceso', roles: R.colaborador | R.lider },
     { key: 'accesos', label: 'Accesos y roles', icon: 'user-cog', href: '/solicitudes-de-acceso', roles: R.for_plus },
   ] },
 ]
 export const CREATE_EVENT: RouteDef = { key: 'crear', label: 'Crear evento', icon: 'calendar-plus', href: '/crear-evento', roles: R.area_promotora | R.for_plus }
-export const REAL_SCREENS = ['miCapacidad', 'calendario', 'gestion', 'misEventos', 'equipo', 'aprobaciones', 'solicitar', 'accesos', 'crear', 'capacidad', 'analitica', 'comunicaciones']
+export const REAL_SCREENS = ['miCapacidad', 'calendario', 'gestion', 'misEventos', 'equipo', 'aprobaciones', 'solicitar', 'accesos', 'crear', 'capacidad', 'analitica', 'comunicaciones', 'administracion']
 const HIDDEN: RouteDef[] = [{ key: 'inicio', label: 'Inicio', icon: 'gauge', href: '/', roles: 0 }]
 const FLAT = [...NAV.flatMap((g) => g.items), ...HIDDEN, CREATE_EVENT]
 const PREFIX_ALIAS: [string, string][] = [['/editar-evento', '/crear-evento'], ['/evento', '/gestion-de-eventos']]

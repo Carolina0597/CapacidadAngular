@@ -138,9 +138,12 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
             </ng-container>
           </div>
 
-          <button type="button" class="peopleops-menu-btn mt-2">
-            <app-icon name="settings" [size]="18"></app-icon><span class="flex-1 text-left">Administración</span><app-icon name="chevron-down" [size]="15"></app-icon>
+          <button *ngIf="role() === RoleEnum.ForPlus" type="button" (click)="administrationOpen.set(!administrationOpen())" class="peopleops-menu-btn mt-2" [class.peopleops-active]="activeKey() === 'administracion'">
+            <app-icon name="settings" [size]="18"></app-icon><span class="flex-1 text-left">Administración</span><app-icon [name]="administrationOpen() ? 'chevron-up' : 'chevron-down'" [size]="15"></app-icon>
           </button>
+          <div *ngIf="role() === RoleEnum.ForPlus && administrationOpen()" class="peopleops-submenu">
+            <a routerLink="/administracion" [class.active]="activeKey() === 'administracion'"><app-icon name="gauge" [size]="14"></app-icon>Parámetros anuales de capacidad</a>
+          </div>
         </nav>
         <div class="px-6 py-6 text-white text-[26px] font-extrabold border-t border-white/20">sistecrédito</div>
       </div>
@@ -164,6 +167,7 @@ export class AppShellComponent implements OnInit {
   loginOpen = signal(false)
   radarOpen = signal(true)
   gcoOpen = signal(true)
+  administrationOpen = signal(true)
   private currentUrl = signal('/')
 
   constructor(private store: GcoStore, private router: Router) {}
