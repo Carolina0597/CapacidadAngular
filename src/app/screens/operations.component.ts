@@ -203,7 +203,10 @@ export class HistoricalTrendComponent {
   imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, IconComponent, CalcHelpComponent],
   template: `
     <app-page-header title="Radiografía de mi capacidad" sub="Compara lo que tenías proyectado consumir con las horas realmente ejecutadas y entiende en qué estás concentrando tu aprendizaje.">
-      <button right (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold" style="background:var(--gco-surface)"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button>
+      <div right class="flex items-end gap-3">
+        <label class="block"><span class="block text-[11px] font-bold mb-1" style="color:var(--gco-text-3)">Año</span><select class="px-3 py-2 rounded-xl border bg-white" [value]="selectedYear()" (change)="selectedYear.set(+$any($event.target).value)"><option *ngFor="let y of yearOptions" [value]="y">{{ y }}</option></select></label>
+        <button (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-sm font-semibold" style="background:var(--gco-surface)"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button>
+      </div>
     </app-page-header>
     <app-calc-help [open]="help()" [closedFn]="closeHelp" mode="personal"></app-calc-help>
 
@@ -243,13 +246,17 @@ export class HistoricalTrendComponent {
           <line *ngFor="let y of grid" x1="5" x2="97" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb" stroke-width=".7"/>
           <polyline [attr.points]="vm().projectedPoints" fill="none" stroke="#1d4ed8" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
           <polyline [attr.points]="vm().executedPoints" fill="none" stroke="#16a34a" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          <g *ngFor="let p of vm().points">
-            <circle [attr.cx]="p.cx" [attr.cy]="p.pcy" r="1.7" fill="#2563eb"/>
-            <circle [attr.cx]="p.cx" [attr.cy]="p.ecy" r="1.7" fill="#16a34a"/>
-            <text [attr.x]="p.cx" y="95" text-anchor="middle" font-size="3.5" fill="#64748b">{{ p.label }}</text>
+          <g *ngFor="let p of vm().points" (mouseenter)="hoverMonth.set(p.month)" (mouseleave)="hoverMonth.set(null)" (click)="selectedMonth.set(p.month)" style="cursor:pointer">
+            <circle [attr.cx]="p.cx" [attr.cy]="p.pcy" r="2" fill="#2563eb"/>
+            <circle [attr.cx]="p.cx" [attr.cy]="p.ecy" r="2" fill="#16a34a"/>
+            <circle *ngIf="selectedMonth()===p.month" [attr.cx]="p.cx" cy="84" r="3.4" fill="none" stroke="#0f2747" stroke-width=".8"/>
+            <text [attr.x]="p.cx" y="95" text-anchor="middle" font-size="3.5" [attr.fill]="selectedMonth()===p.month ? '#0f2747' : '#64748b'" font-weight="700">{{ p.label }}</text>
           </g>
         </svg>
-        <div class="flex gap-4 text-xs"><span class="inline-flex gap-2 items-center"><i class="w-3 h-1 bg-blue-600"></i>Proyectado</span><span class="inline-flex gap-2 items-center"><i class="w-3 h-1 bg-green-600"></i>Consumido</span></div>
+        <div class="flex gap-4 text-xs"><span class="inline-flex gap-2 items-center"><i class="w-3 h-1 bg-blue-600"></i>Proyectado</span><span class="inline-flex gap-2 items-center"><i class="w-3 h-1 bg-green-600"></i>Consumido</span><span>Haz clic en un mes para ver sus eventos.</span></div>
+        <div *ngIf="vm().hovered" class="mt-3 rounded-xl border p-3 text-xs grid grid-cols-2 gap-2" style="background:var(--gco-surface-2)">
+          <b class="col-span-2">{{ vm().hovered.label }} {{ selectedYear() }}</b><span>Eventos invitados: <b>{{ vm().hovered.invited }}</b></span><span>Eventos asistidos: <b>{{ vm().hovered.attended }}</b></span><span>Horas proyectadas: <b>{{ vm().hovered.projected.toFixed(1) }} h</b></span><span>Horas consumidas: <b>{{ vm().hovered.executed.toFixed(1) }} h</b></span><span class="col-span-2">Tipos: <b>{{ vm().hovered.types || 'Sin información' }}</b></span>
+        </div>
       </app-card>
 
       <app-card class="p-5" style="display:block">
@@ -263,10 +270,11 @@ export class HistoricalTrendComponent {
 
     <div class="grid lg:grid-cols-[1.5fr_1fr] gap-4">
       <app-card class="p-5" style="display:block">
-        <h3 class="font-extrabold text-lg">Detalle mensual</h3>
+        <h3 class="font-extrabold text-lg">Eventos de {{ vm().selectedMonthLabel }} {{ selectedYear() }}</h3>
+        <p class="text-xs mt-1" style="color:var(--gco-text-3)">Selecciona un mes en la gráfica para consultar el detalle de participación y ejecución.</p>
         <div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th *ngFor="let h of detailHeaders" class="text-left p-3">{{ h }}</th></tr></thead>
-          <tbody><tr *ngFor="let x of vm().detailRows" class="border-t"><td class="p-3 font-bold">{{ x.label }}</td><td class="p-3">{{ x.projected.toFixed(1) }} h</td><td class="p-3">{{ x.executed.toFixed(1) }} h</td><td class="p-3"><app-chip [tone]="x.tone">{{ x.cmp }}%</app-chip></td><td class="p-3">{{ x.reading }}</td></tr></tbody>
-        </table></div>
+          <tbody><tr *ngFor="let x of vm().selectedEventRows" class="border-t"><td class="p-3 font-bold">{{ x.name }}</td><td class="p-3"><app-chip [tone]="x.attended ? 'green' : 'red'">{{ x.attended ? 'Sí asistió' : 'No asistió' }}</app-chip></td><td class="p-3">{{ x.projected.toFixed(1) }} h</td><td class="p-3">{{ x.executed.toFixed(1) }} h</td><td class="p-3">{{ x.type }}</td><td class="p-3">{{ x.date }}<div class="text-[11px]" style="color:var(--gco-text-3)">{{ x.time }}</div></td></tr></tbody>
+        </table><div *ngIf="!vm().selectedEventRows.length" class="py-8 text-center text-sm" style="color:var(--gco-text-3)">No hay eventos asociados a tu capacidad en este mes.</div></div>
       </app-card>
       <app-card class="p-5" style="display:block">
         <h3 class="font-extrabold text-lg">Próximas actividades</h3>
@@ -283,7 +291,11 @@ export class PersonalCapacityDashboardComponent {
   closeHelp = () => this.help.set(false)
   grid = [20, 40, 60, 80]
   palette = palette
-  detailHeaders = ['Mes', 'Proyectado', 'Consumido', 'Cumplimiento', 'Lectura']
+  detailHeaders = ['Evento', 'Asistencia', 'Horas proyectadas', 'Horas consumidas', 'Tipo de formación', 'Fecha y hora']
+  selectedYear = signal(2026)
+  selectedMonth = signal('08')
+  hoverMonth = signal<string | null>(null)
+  yearOptions = [2025, 2026, 2027]
   private stMap: Record<string, any> = { green: { bg: '#effaf0', border: '#b9e5bc', text: '#15803d' }, amber: { bg: '#fff9e8', border: '#f5d88a', text: '#a16207' }, orange: { bg: '#fff4e8', border: '#fdba74', text: '#c2410c' }, red: { bg: '#fff1f2', border: '#fecdd3', text: '#be123c' } }
   constructor(public store: GcoStore) {}
 
@@ -293,7 +305,7 @@ export class PersonalCapacityDashboardComponent {
     const own = s.enrollments.filter((e: any) => e.userId === s.session.userId)
     const currentPeriod = s.session.periodo
     const currentMonth = PERIOD_MONTH[currentPeriod.split(' ')[0]] || '08'
-    const year = Number(currentPeriod.split(' ').at(-1)) || new Date().getFullYear()
+    const year = this.selectedYear()
     const annualTarget = s.capacityPolicies.find((x:any) => x.ano === year)?.horasAnualesPorColaborador || 240
     const monthlyTarget = annualTarget / 12
     const actualByMonth: Record<string, { projected: number; executed: number; categories: Record<string, number> }> = Object.fromEntries(MONTH_META.map(([m]) => [m, { projected: 0, executed: 0, categories: {} }]))
@@ -322,11 +334,26 @@ export class PersonalCapacityDashboardComponent {
     const typeEntries = Object.entries(categoryTotals).sort((a, b) => (b[1] as number) - (a[1] as number)) as [string, number][]
     const typeTotal = typeEntries.reduce((a, [, v]) => a + v, 0) || 1
     let cursor = 0
-    const donut = typeEntries.map(([, v], i) => { const f = cursor; cursor += v / typeTotal * 100; return `${palette[i % palette.length]} ${f}% ${cursor}%` }).join(', ') || '#e5e7eb 0 100%'
+    const donutParts = typeEntries.map(([, v], i) => { const f = cursor; cursor += v / typeTotal * 100; return `${palette[i % palette.length]} ${f}% ${cursor}%` }).join(', ')
+    const donut = donutParts ? `conic-gradient(${donutParts})` : '#e5e7eb'
     const maxSeries = Math.max(monthlyTarget, ...series.flatMap((x) => [x.projected, x.executed]), 1)
     const projectedPoints = series.map((x, i) => `${7 + i * (88 / 11)},${82 - (x.projected / maxSeries) * 64}`).join(' ')
     const executedPoints = series.map((x, i) => `${7 + i * (88 / 11)},${82 - (x.executed / maxSeries) * 64}`).join(' ')
-    const points = series.map((x, i) => ({ label: x.label, cx: 7 + i * (88 / 11), pcy: 82 - (x.projected / maxSeries) * 64, ecy: 82 - (x.executed / maxSeries) * 64 }))
+    const points = series.map((x, i) => ({ month:x.month, label: x.label, cx: 7 + i * (88 / 11), pcy: 82 - (x.projected / maxSeries) * 64, ecy: 82 - (x.executed / maxSeries) * 64 }))
+    const eventRows = own.map((en:any) => {
+      const ev:any = s.events.find((x:any)=>x.id===en.eventId)
+      if (!ev?.fecha || Number(ev.fecha.slice(0,4)) !== year) return null
+      const at:any = s.attendance.find((a:any)=>a.eventId===en.eventId && a.userId===en.userId)
+      const session:any = ev.sesiones?.[0] || {}
+      const projected = Math.max(0, Number(en.capacidadProyectada||0)-Number(en.capacidadAntes||0)) || eventHours(ev)
+      const executed = at && ['asistio','parcial','Asistió'].includes(at.estado) ? Number(at.minutosAsistidos||at.minutosReales||0)/60 || Number(at.horasEjecutadas||0) : 0
+      return { month:ev.fecha.slice(5,7), name:ev.nombre, attended:executed>0 || at?.estado==='asistio' || at?.estado==='Asistió', projected, executed, type:ev.tipo ? ACT[ev.tipo as ActivityType][0] : 'Otros', date:ev.fecha, time:`${session.horaInicio||session.ini||ev.model?.horaInicio||'Hora pendiente'} - ${session.horaFin||session.fin||ev.model?.horaFin||'Hora pendiente'}` }
+    }).filter(Boolean) as any[]
+    const selectedMonthKey=this.selectedMonth()
+    const selectedEventRows=eventRows.filter((x:any)=>x.month===selectedMonthKey)
+    const selectedMonthLabel=MONTH_META.find(([m])=>m===selectedMonthKey)?.[1] || selectedMonthKey
+    const hoverKey=this.hoverMonth()
+    const hovered=hoverKey ? (()=>{const base=series.find(x=>x.month===hoverKey)!;const rows=eventRows.filter((x:any)=>x.month===hoverKey);return {...base,invited:rows.length,attended:rows.filter((x:any)=>x.attended).length,types:Array.from(new Set(rows.map((x:any)=>x.type))).join(', ')}})() : null
     const upcoming = own.map((en: any) => ({ en, ev: s.events.find((x: any) => x.id === en.eventId) })).filter((x: any) => x.ev?.fecha >= `2026-${currentMonth}-01`).sort((a: any, b: any) => a.ev.fecha.localeCompare(b.ev.fecha)).slice(0, 5)
       .map((u: any) => ({ ...u, hours: eventHours(u.ev), tone: u.en.estadoCupo === 'aprobado' ? 'green' : 'blue', label: u.en.estadoCupo === 'aprobado' ? 'Cupo confirmado' : 'Inscrito / invitado' }))
     const occ = Math.min(100, pct(monthCommitted, monthlyTarget))
@@ -340,7 +367,7 @@ export class PersonalCapacityDashboardComponent {
       { icon: 'clock-3', l: 'Consumidas este mes', v: `${monthExecuted.toFixed(1)} h`, h: `${pct(monthExecuted, monthCommitted)}% de lo proyectado` },
       { icon: 'hourglass', l: 'Disponibles este mes', v: `${monthlyAvailable.toFixed(1)} h`, h: `${annualAvailable.toFixed(1)} h disponibles en el año` },
     ]
-    return { user, occ, waveBg, status, st: this.stMap[status.tone], annualProjected, annualExecuted, annualCmp: pct(annualExecuted, annualProjected), donut, typeEntries, projectedPoints, executedPoints, points, upcoming, detailRows, kpis }
+    return { user, occ, waveBg, status, st: this.stMap[status.tone], annualProjected, annualExecuted, annualCmp: pct(annualExecuted, annualProjected), donut, typeEntries, projectedPoints, executedPoints, points, upcoming, detailRows, kpis, selectedEventRows, selectedMonthLabel, hovered }
   })
 }
 
@@ -354,6 +381,7 @@ export class PersonalCapacityDashboardComponent {
   template: `
     <app-page-header title="Radiografía del equipo promotor" [sub]="vm().sub">
       <div right class="flex flex-wrap items-end gap-3">
+        <label class="block"><span class="block text-[11px] font-bold mb-1" style="color:var(--gco-text-3)">Año</span><select [value]="selectedYear()" (change)="selectedYear.set(+$any($event.target).value)" [style]="inputStyle"><option *ngFor="let y of yearOptions" [value]="y">{{ y }}</option></select></label>
         <label class="block min-w-[260px]"><span class="block text-[11px] font-bold mb-1" style="color:var(--gco-text-3)">Área promotora</span><select [value]="selectedArea()" (change)="selectedArea.set($any($event.target).value)" [style]="inputStyle"><option *ngFor="let a of promoterAreas()" [value]="a">{{ a }}</option></select></label>
         <button (click)="help.set(true)" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-sm font-semibold bg-white"><app-icon name="info" [size]="17"></app-icon>¿Cómo se calcula?</button>
       </div>
@@ -394,6 +422,8 @@ export class PromoterCapacityDashboardComponent {
   readonly inputStyle = inputStyle
   selectedArea = signal('')
   selectedMonth = signal(PERIOD_MONTH['Agosto'] || '08')
+  selectedYear = signal(2026)
+  yearOptions = [2025, 2026, 2027]
   help = signal(false)
   closeHelp = () => this.help.set(false)
   grid = [12, 25, 38, 51]
@@ -403,8 +433,8 @@ export class PromoterCapacityDashboardComponent {
   vm = computed(() => {
     const s=this.store.state(), user=USERS[s.session.userId]
     const area=this.selectedArea() || this.promoterAreas()[0] || user?.area || 'For+ / Formación'
-    const ownEvents=s.events.filter((e:any)=> (e.area===area || e.areaPromotora===area) && (e.createdBy===s.session.userId || !e.createdBy || s.session.role===Role.ForPlus))
-    const year=Number(s.session.periodo.split(' ').at(-1)) || new Date().getFullYear()
+    const year=this.selectedYear()
+    const ownEvents=s.events.filter((e:any)=> (e.area===area || e.areaPromotora===area) && (e.createdBy===s.session.userId || !e.createdBy || s.session.role===Role.ForPlus) && (!e.fecha || Number(e.fecha.slice(0,4))===year))
     const annualGoal=s.promoterAreaCapacities.find((x:any)=>x.area===area&&x.ano===year)?.horasProyectadasAnuales || 0
     const monthlyGoal=annualGoal/12
     const months=MONTH_META.map(([month,label])=>{

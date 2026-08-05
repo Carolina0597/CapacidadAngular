@@ -24,7 +24,8 @@ type Patch = Partial<EventModel>
         <ef-text [value]="m.nombre" (valueChange)="patch.emit({ nombre: $event })" placeholder="Ej. Taller de liderazgo" [error]="!!errors['nombre']" />
       </ef-field>
       <ef-field label="Áreas promotoras" [required]="true" [error]="errors['areaPrincipal']" hint="Selecciona una o varias áreas de la compañía.">
-        <ef-chip-select [values]="areaValues()" (valuesChange)="patch.emit({ areaPrincipal: $event[0] || '', areasAdicionales: $event.slice(1) })" [options]="areas" />
+        <select multiple class="in min-h-36" (change)="setAreas($event)"><option *ngFor="let a of areas" [value]="a" [selected]="areaValues().includes(a)">{{ a }}</option></select>
+        <div class="text-[10px] mt-1" style="color:var(--gco-text-3)">Puedes seleccionar una o varias opciones con Ctrl (Windows) o Cmd (Mac).</div>
       </ef-field>
       <ef-grid>
         <ef-field label="Responsable del evento" [required]="true" [error]="errors['responsable']">
@@ -58,6 +59,7 @@ export class EfBasicInfoComponent {
   tipoOptions = Object.entries(ACT).map(([value, [label, p]]) => ({ value, label, desc: `Prioridad automática: ${p}` }))
   areaValues = () => [this.m.areaPrincipal, ...this.m.areasAdicionales].filter(Boolean)
   prioridades = PRIORIDADES
+  setAreas(event: Event) { const values=Array.from((event.target as HTMLSelectElement).selectedOptions).map(o=>o.value); this.patch.emit({areaPrincipal:values[0]||'',areasAdicionales:values.slice(1)}) }
   setTipo(v: string) {
     const suggested = v ? (ACT as any)[v][1] : ''
     this.patch.emit({ tipo: v as any, tipoOtro: v === 'otras' ? this.m.tipoOtro : '', prioridad: v === 'otras' ? this.m.prioridad : suggested })
@@ -206,7 +208,7 @@ export class EfAudienceComponent {
   template: `
     <div class="rounded-xl p-4 space-y-4" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
       <div><div class="font-bold text-sm flex items-center gap-2"><app-icon name="user-plus" [size]="16" /> Seleccionar personas</div><p class="text-xs mt-1" style="color:var(--gco-text-3)">Puedes buscarlas en el Directorio Activo o adjuntar un Excel/CSV con los correos.</p></div>
-      <ef-field label="Directorio Activo"><ef-chip-select [values]="selected()" (valuesChange)="selected.set($event)" [options]="people" /></ef-field>
+      <ef-field label="Directorio Activo"><select multiple class="in min-h-40" (change)="setDirectoryPeople($event)"><option *ngFor="let p of people" [value]="p" [selected]="selected().includes(p)">{{ p }}</option></select><div class="text-[10px] mt-1" style="color:var(--gco-text-3)">Selecciona una o varias personas con Ctrl (Windows) o Cmd (Mac).</div></ef-field>
       <div class="flex flex-wrap gap-2">
         <button type="button" (click)="downloadTemplate()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-border);background:white"><app-icon name="download" [size]="14" /> Descargar plantilla Excel base</button>
         <button type="button" (click)="addDirectory()" [disabled]="!selected().length" class="px-3 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-50" style="background:var(--gco-green)">Agregar seleccionados</button>
@@ -234,6 +236,11 @@ export class EfPeopleSelectorComponent {
   notice = signal('')
   valid = () => this.m.personas.filter((p) => p.valido)
   invalid = () => this.m.personas.filter((p) => !p.valido)
+
+  setDirectoryPeople(event: Event) {
+    const values = Array.from((event.target as HTMLSelectElement).selectedOptions).map((option) => option.value)
+    this.selected.set(values)
+  }
 
   downloadTemplate() {
     const xml = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Personas"><Table><Column ss:Width="260"/><Row><Cell><Data ss:Type="String">Correo</Data></Cell></Row><Row><Cell><Data ss:Type="String"></Data></Cell></Row></Table></Worksheet></Workbook>`

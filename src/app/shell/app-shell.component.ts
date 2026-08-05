@@ -5,7 +5,7 @@ import { filter } from 'rxjs/operators'
 import { IconComponent } from '../ui/icon.component'
 import { ModalComponent } from '../ui/ui'
 import { NotifDrawerComponent } from './notif-drawer.component'
-import { PERIODOS, Role, ROLE_LABEL, USERS, type Role as RoleType } from '../core/domain'
+import { Role, ROLE_LABEL, USERS, type Role as RoleType } from '../core/domain'
 import { GcoStore, sel } from '../core/store'
 import { canCreateEvent, CREATE_EVENT, navForRole, REAL_SCREENS, routeByHref } from '../core/routes'
 
@@ -55,16 +55,6 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
             <button type="button" (click)="mobileNav.set(true)" class="fx lg:hidden p-1.5 rounded-lg" style="color:var(--gco-text)"><app-icon name="menu" [size]="22"></app-icon></button>
             <span class="lg:hidden font-extrabold" style="font-size:15px"><span style="color:var(--gco-navy)">siste</span><span style="color:var(--gco-green)">crédito</span></span>
             <div class="flex-1"></div>
-
-            <!-- Periodo -->
-            <div class="relative" data-menu>
-              <button type="button" (click)="perOpen.set(!perOpen())" class="fx hidden sm:inline-flex items-center gap-2 rounded-[10px] px-3 py-2 text-[13px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text)">
-                <app-icon name="calendar-days" [size]="15" style="color:var(--gco-green-dark)"></app-icon>{{ periodo() }}<app-icon name="chevron-down" [size]="14" style="color:var(--gco-text-3)"></app-icon>
-              </button>
-              <div *ngIf="perOpen()" class="absolute right-0 mt-1.5 w-44 py-1.5 pop" style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-pop);z-index:40">
-                <button *ngFor="let p of periodos" type="button" (click)="setPeriodo(p)" class="fx w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[color:var(--gco-surface-2)]" style="color:var(--gco-text)">{{ p }}<app-icon *ngIf="p === periodo()" name="check" [size]="14" style="color:var(--gco-green-dark)"></app-icon></button>
-              </div>
-            </div>
 
             <div class="relative hidden md:block" data-menu>
               <button type="button" (click)="roleOpen.set(!roleOpen())" class="inline-flex items-center gap-2 px-3 py-2 rounded-[10px] text-[12px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text-2)">
@@ -156,7 +146,6 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
 export class AppShellComponent implements OnInit {
   RoleEnum = Role
   roleLabel = ROLE_LABEL
-  periodos = PERIODOS
   createEvent = CREATE_EVENT
   realScreens = REAL_SCREENS
   bootFields = BOOT_FIELDS
