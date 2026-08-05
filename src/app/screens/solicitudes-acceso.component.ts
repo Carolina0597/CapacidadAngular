@@ -33,8 +33,15 @@ const roleLabel = (code: string) => (code === 'for_plus' ? 'Administrador For+' 
 
     <app-card *ngIf="tab()==='areas'" class="p-5" style="display:block">
       <div class="flex flex-wrap justify-between gap-3 mb-4"><div><h3 class="font-extrabold">Catálogo de Áreas promotoras</h3><p class="text-xs mt-1">For+ puede crear, editar, desactivar o reactivar áreas. Los cambios alimentan Solicitar acceso y Crear evento.</p></div><button (click)="showNewArea.set(!showNewArea())" class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)">+ Crear nueva</button></div>
-      <div *ngIf="showNewArea()" class="grid md:grid-cols-3 gap-3 rounded-xl p-4 mb-4" style="background:var(--gco-surface-2)"><input class="in" placeholder="Nombre del área" [value]="newAreaName()" (input)="newAreaName.set($any($event.target).value)"/><input class="in" placeholder="Descripción"/><button (click)="addArea()" class="rounded-lg font-bold text-white" style="background:var(--gco-green)">Guardar área</button></div>
-      <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th class="p-3 text-left">Área promotora</th><th class="p-3 text-left">Descripción</th><th class="p-3 text-left">Estado</th><th class="p-3 text-left">Acciones</th></tr></thead><tbody><tr *ngFor="let a of promoterAreas(); let i=index" class="border-t"><td class="p-3 font-bold"><input *ngIf="editingArea()===i" class="in" [value]="a.name" (input)="renameArea(i,$any($event.target).value)"/><span *ngIf="editingArea()!==i">{{ a.name }}</span></td><td class="p-3">{{ a.desc }}</td><td class="p-3"><span class="rounded-full px-2 py-1 text-xs" [style.background]="a.active?'var(--gco-green-soft)':'var(--gco-surface-2)'">{{ a.active ? 'Activa' : 'Inactiva' }}</span></td><td class="p-3"><button (click)="editingArea.set(editingArea()===i?null:i)" class="font-bold mr-3">{{ editingArea()===i?'Guardar':'Editar' }}</button><button (click)="toggleArea(i)" class="font-bold" [style.color]="a.active?'var(--gco-red)':'var(--gco-green-dark)'">{{ a.active?'Desactivar':'Activar' }}</button></td></tr></tbody></table></div>
+      <div *ngIf="showNewArea()" class="grid md:grid-cols-2 gap-3 rounded-xl p-4 mb-4" style="background:var(--gco-surface-2)">
+        <input class="in" placeholder="Nombre del área" [value]="newAreaName()" (input)="newAreaName.set($any($event.target).value)"/>
+        <input class="in" placeholder="Descripción" [value]="newAreaDescription()" (input)="newAreaDescription.set($any($event.target).value)"/>
+        <label><span class="text-xs font-bold">Año de la proyección</span><input type="number" min="2026" class="in mt-1" [value]="newAreaYear()" (input)="newAreaYear.set(+$any($event.target).value)"/></label>
+        <label><span class="text-xs font-bold">Horas proyectadas del año</span><input type="number" min="0" step="0.5" class="in mt-1" [value]="newAreaHours()" (input)="newAreaHours.set(+$any($event.target).value)"/></label>
+        <p class="md:col-span-2 text-xs" style="color:var(--gco-text-3)">La creación exige una proyección anual porque este valor alimenta cumplimiento, utilización, alertas y analítica del Área promotora.</p>
+        <button (click)="addArea()" class="md:col-span-2 rounded-lg py-2.5 font-bold text-white" style="background:var(--gco-green)">Guardar área y proyección anual</button>
+      </div>
+      <div class="overflow-x-auto"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th class="p-3 text-left">Área promotora</th><th class="p-3 text-left">Descripción</th><th class="p-3 text-left">Proyección anual</th><th class="p-3 text-left">Estado</th><th class="p-3 text-left">Acciones</th></tr></thead><tbody><tr *ngFor="let a of promoterAreas(); let i=index" class="border-t"><td class="p-3 font-bold"><input *ngIf="editingArea()===i" class="in" [value]="a.name" (input)="renameArea(i,$any($event.target).value)"/><span *ngIf="editingArea()!==i">{{ a.name }}</span></td><td class="p-3">{{ a.desc }}</td><td class="p-3"><b>{{ a.hours }} h</b><div class="text-xs">Año {{ a.year }}</div></td><td class="p-3"><span class="rounded-full px-2 py-1 text-xs" [style.background]="a.active?'var(--gco-green-soft)':'var(--gco-surface-2)'">{{ a.active ? 'Activa' : 'Inactiva' }}</span></td><td class="p-3"><button (click)="editingArea.set(editingArea()===i?null:i)" class="font-bold mr-3">{{ editingArea()===i?'Guardar':'Editar' }}</button><button (click)="toggleArea(i)" class="font-bold" [style.color]="a.active?'var(--gco-red)':'var(--gco-green-dark)'">{{ a.active?'Desactivar':'Activar' }}</button></td></tr></tbody></table></div>
     </app-card>
 
     <app-card *ngIf="tab()==='vigentes'" class="overflow-x-auto" style="display:block">
@@ -87,13 +94,16 @@ export class SolicitudesAccesoComponent {
   roleOptions = ROLE_OPTIONS
   tab = signal<'pendientes' | 'vigentes' | 'historial' | 'areas'>('pendientes')
   promoterAreas = signal([
-    {name:'For+ / Formación',desc:'Formación corporativa y desarrollo',active:true},
-    {name:'Bienestar',desc:'Experiencias de bienestar',active:true},
-    {name:'Makers / Nexus',desc:'Comunidades técnicas y de innovación',active:true},
-    {name:'Cultura y Liderazgo',desc:'Cultura, liderazgo y conversaciones',active:true},
+    {name:'For+ / Formación',desc:'Formación corporativa y desarrollo',active:true,year:2026,hours:180},
+    {name:'Bienestar',desc:'Experiencias de bienestar',active:true,year:2026,hours:35},
+    {name:'Makers / Nexus',desc:'Comunidades técnicas y de innovación',active:true,year:2026,hours:16},
+    {name:'Cultura y Liderazgo',desc:'Cultura, liderazgo y conversaciones',active:true,year:2026,hours:60},
   ])
   showNewArea = signal(false)
   newAreaName = signal('')
+  newAreaDescription = signal('')
+  newAreaYear = signal(new Date().getFullYear())
+  newAreaHours = signal<number>(0)
   editingArea = signal<number|null>(null)
   q = signal('')
   detail = signal<AccessRequest | null>(null)
@@ -112,9 +122,9 @@ export class SolicitudesAccesoComponent {
     const needle = this.q().toLowerCase()
     return (this.tab() === 'pendientes' ? this.pending() : this.tab() === 'historial' ? this.historic() : []).filter((r) => !needle || `${r.solicitante} ${r.comunidad}`.toLowerCase().includes(needle))
   })
-  detailFields = computed(() => { const d = this.detail(); return d ? [['Correo', d.correo], ['Cargo', d.cargo], ['Área', d.area], ['Vicepresidencia', d.vp], ['Comunidad solicitada', d.comunidad], ['Responsable', d.responsable]] as [string, any][] : [] })
+  detailFields = computed(() => { const d = this.detail(); return d ? [['Correo', d.correo], ['Cargo', d.cargo], ['Área', d.area], ['Vicepresidencia', d.vp], ['Comunidad solicitada', d.comunidad], ['Responsable', d.responsable], ['Año proyección inicial', d.anoMetaInicial], ['Horas proyectadas del año', d.horasProyectadasAnuales != null ? d.horasProyectadasAnuales + ' h' : undefined]] as [string, any][] : [] })
 
-  addArea() { const n=this.newAreaName().trim(); if(!n)return; this.promoterAreas.update(xs=>[...xs,{name:n,desc:'Nueva Área promotora creada por For+',active:true}]); this.newAreaName.set(''); this.showNewArea.set(false); this.flash('Área promotora creada y agregada al catálogo.') }
+  addArea() { const n=this.newAreaName().trim(); const h=this.newAreaHours(); const y=this.newAreaYear(); if(!n || h<=0 || y<2026)return; const desc=this.newAreaDescription().trim()||'Nueva Área promotora creada por For+'; this.promoterAreas.update(xs=>[...xs,{name:n,desc,active:true,year:y,hours:h}]); this.store.updatePromoterAreaCapacity(n,y,h,this.actor()); this.newAreaName.set(''); this.newAreaDescription.set(''); this.newAreaHours.set(0); this.showNewArea.set(false); this.flash('Área promotora creada con su proyección anual.') }
   toggleArea(i:number) { this.promoterAreas.update(xs=>xs.map((x,j)=>j===i?{...x,active:!x.active}:x)) }
   renameArea(i:number,v:string) { this.promoterAreas.update(xs=>xs.map((x,j)=>j===i?{...x,name:v}:x)) }
   roleLabelOf = roleLabel
@@ -122,7 +132,7 @@ export class SolicitudesAccesoComponent {
   changeRole(g: any, v: string) { this.store.changeGrantRole(g.name, g.reqId, roleCode(v), this.actor()) }
   private flash(m: string) { this.toast.set(m); setTimeout(() => this.toast.set(''), 3000) }
   review(r: AccessRequest) { if (r.estado === 'enviada') this.store.transitionAccess(r.id, 'revision', this.actor()); this.detail.set(r); this.role.set('Área promotora'); this.comment.set('') }
-  approve() { const d = this.detail(); if (!d) return; this.store.transitionAccess(d.id, 'aprobada', this.actor(), { permisosFinales: [roleCode(this.role())], vigenciaFinal: 'Vigente hasta revocación', comentario: this.comment() || `Rol asignado: ${this.role()}` }); this.detail.set(null); this.flash('Acceso aprobado y rol asignado.') }
+  approve() { const d = this.detail(); if (!d) return; if (d.tipoSolicitud === 'crear_area' && d.anoMetaInicial && d.horasProyectadasAnuales) this.store.updatePromoterAreaCapacity(d.comunidad, d.anoMetaInicial, d.horasProyectadasAnuales, this.actor()); this.store.transitionAccess(d.id, 'aprobada', this.actor(), { permisosFinales: [roleCode(this.role())], vigenciaFinal: 'Vigente hasta revocación', comentario: this.comment() || `Rol asignado: ${this.role()}` }); this.detail.set(null); this.flash('Acceso aprobado y rol asignado.') }
   devolver() { const d = this.detail(); if (!d) return; this.store.transitionAccess(d.id, 'devuelta', this.actor(), { comentario: this.comment() || 'Requiere información adicional' }); this.detail.set(null) }
   rechazar() { const d = this.detail(); if (!d || !this.comment().trim()) return; this.store.transitionAccess(d.id, 'rechazada', this.actor(), { comentario: this.comment() }); this.detail.set(null) }
 }

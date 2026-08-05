@@ -150,7 +150,8 @@ export interface PersonRow {
 export interface ApprovalGroup {
   id: string
   nombre: string
-  correoAprobador: string
+  correosAprobadores: string[]
+  correoAprobador?: string // compatibilidad con versiones anteriores
   instrucciones: string
   personasCorreos: string[]
 }
@@ -605,7 +606,7 @@ export function validateStep(step: number, m: EventModel): Errors {
     if (m.requiereAprobacionInvitados) {
       const groups = m.gruposAprobacionInvitados || []
       if (!groups.length) e.gruposAprobacionInvitados = "Crea al menos un grupo de aprobación"
-      if (groups.some((g) => !(g.correoAprobador || "").includes("@") || !g.personasCorreos.length)) e.gruposAprobacionInvitados = "Completa el aprobador y las personas de cada grupo"
+      if (groups.some((g) => !((g.correosAprobadores || (g.correoAprobador ? [g.correoAprobador] : [])).length) || !g.personasCorreos.length)) e.gruposAprobacionInvitados = "Completa los aprobadores y las personas de cada grupo"
     }
   }
   if (step === 4) {

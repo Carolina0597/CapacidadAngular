@@ -3,7 +3,7 @@ import { CommonModule } from '@angular/common'
 import { RouterLink } from '@angular/router'
 import { IconComponent } from '../ui/icon.component'
 import { PageHeaderComponent, CardComponent, ChipComponent, StatusChipComponent, BtnComponent, BtnSoftComponent } from '../ui/ui'
-import { ACT, CAPACIDAD_MENSUAL_HORAS, ES, Role, USERS, type EventStatus, type ActivityType } from '../core/domain'
+import { ACT, AREAS, CAPACIDAD_MENSUAL_HORAS, ES, Role, USERS, type EventStatus, type ActivityType } from '../core/domain'
 import { GcoStore, sel } from '../core/store'
 import {
   KpiComponent, ProgressComponent, CalcHelpComponent,
@@ -293,8 +293,9 @@ export class PersonalCapacityDashboardComponent {
     const own = s.enrollments.filter((e: any) => e.userId === s.session.userId)
     const currentPeriod = s.session.periodo
     const currentMonth = PERIOD_MONTH[currentPeriod.split(' ')[0]] || '08'
-    const annualTarget = 240
-    const monthlyTarget = CAPACIDAD_MENSUAL_HORAS
+    const year = Number(currentPeriod.split(' ').at(-1)) || new Date().getFullYear()
+    const annualTarget = s.capacityPolicies.find((x:any) => x.ano === year)?.horasAnualesPorColaborador || 240
+    const monthlyTarget = annualTarget / 12
     const actualByMonth: Record<string, { projected: number; executed: number; categories: Record<string, number> }> = Object.fromEntries(MONTH_META.map(([m]) => [m, { projected: 0, executed: 0, categories: {} }]))
     const historical = PERSONAL_HISTORY[s.session.userId] || PERSONAL_HISTORY['daniel']
     for (const [m, rows] of Object.entries(historical)) for (const row of rows) { actualByMonth[m].projected += row.projected; actualByMonth[m].executed += row.executed; actualByMonth[m].categories[row.category] = (actualByMonth[m].categories[row.category] || 0) + row.projected }
@@ -402,7 +403,8 @@ export class PromoterCapacityDashboardComponent {
     const s=this.store.state(), user=USERS[s.session.userId]
     const area=this.selectedArea() || this.promoterAreas()[0] || user?.area || 'For+ / Formación'
     const ownEvents=s.events.filter((e:any)=> (e.area===area || e.areaPromotora===area) && (e.createdBy===s.session.userId || !e.createdBy || s.session.role===Role.ForPlus))
-    const annualGoal=PROMOTER_ANNUAL_GOALS[area] || 60
+    const year=Number(s.session.periodo.split(' ').at(-1)) || new Date().getFullYear()
+    const annualGoal=s.promoterAreaCapacities.find((x:any)=>x.area===area&&x.ano===year)?.horasProyectadasAnuales || 0
     const monthlyGoal=annualGoal/12
     const months=MONTH_META.map(([month,label])=>{
       const events=ownEvents.filter((e:any)=>(e.fecha?.slice(5,7)||PERIOD_MONTH[(e.periodo||'').split(' ')[0]])===month)
@@ -495,7 +497,7 @@ export class ForPlusCapacityDashboardComponent {
     const monthRaw=MONTH_META.map(([key,label])=>{const ev=baseEvents.filter((e:any)=>(e.fecha?.slice(5,7)||PERIOD_MONTH[(e.periodo||'').split(' ')[0]])===key);return {key,label,events:ev.length,hours:ev.reduce((a:number,e:any)=>a+eventHours(e),0)}}); const maxE=Math.max(1,...monthRaw.map(x=>x.events)); const maxH=Math.max(1,...monthRaw.map(x=>x.hours)); const monthly=monthRaw.map(x=>({...x,eventHeight:(x.events/maxE)*175,hoursY:235-(x.hours/maxH)*175})); const hoursPoints=monthly.map((m,i)=>`${65+i*53},${m.hoursY}`).join(' ')
     const colors=['#94a3b8','#2563eb','#f59e0b','#16a34a','#ef4444','#8b5cf6','#06b6d4']; const statusRaw=Object.entries(events.reduce((a:any,e:any)=>({...a,[e.estado]:(a[e.estado]||0)+1}),{})); let deg=0; const stops:string[]=[]; const statusMix=statusRaw.map(([key,count]:any,i)=>{const p=Math.round(count/Math.max(events.length,1)*100);const start=deg;deg+=p*3.6;stops.push(`${colors[i%colors.length]} ${start}deg ${deg}deg`);return{label:ES[key as EventStatus]?.[0]||key,count,pct:p,color:colors[i%colors.length]}}); const statusDonut=`conic-gradient(${stops.join(',')||'#e5e7eb 0 360deg'})`
     const typeMap=events.reduce((a:any,e:any)=>({...a,[e.tipo]:(a[e.tipo]||0)+eventHours(e)}),{}); const maxType=Math.max(1,...Object.values(typeMap).map(Number)); const types=Object.entries(typeMap).map(([key,h]:any)=>({label:(ACT as any)[key]?.[0]||key,hours:Number(h).toFixed(1),width:Number(h)/maxType*100})).sort((a:any,b:any)=>Number(b.hours)-Number(a.hours)).slice(0,7)
-    const areaMap=events.reduce((a:any,e:any)=>{const k=eventArea(e);const v=a[k]||{programmed:0,executed:0};const executed=s.attendance.some((x:any)=>x.eventId===e.id)||e.estado==='cerrado'||e.cierre?v.executed+eventHours(e):v.executed;return{...a,[k]:{programmed:v.programmed+eventHours(e),executed}}},{}); const areaBase=areas.map((name:any)=>{const v=areaMap[name]||{programmed:0,executed:0};const goal=PROMOTER_ANNUAL_GOALS[name]||60;return{area:name,goal:Number(goal.toFixed(1)),programmed:Number(v.programmed.toFixed(1)),executed:Number(v.executed.toFixed(1)),utilization:pct(v.programmed,goal)}}); const maxArea=Math.max(1,...areaBase.flatMap((x:any)=>[x.goal,x.programmed])); const maxRank=Math.max(1,...areaBase.map((x:any)=>x.programmed)); const decorate=(x:any)=>({...x,goalWidth:x.goal/maxArea*100,programmedWidth:Math.min(100,x.programmed/maxArea*100),rankWidth:x.programmed/maxRank*100,tone:x.utilization>100?'var(--gco-red)':x.utilization>=85?'var(--gco-amber)':'var(--gco-green-dark)'}); const areaCapacity=areaBase.map(decorate).sort((a:any,b:any)=>b.utilization-a.utilization); const areaHours=areaBase.map(decorate).sort((a:any,b:any)=>b.programmed-a.programmed)
+    const areaMap=events.reduce((a:any,e:any)=>{const k=eventArea(e);const v=a[k]||{programmed:0,executed:0};const executed=s.attendance.some((x:any)=>x.eventId===e.id)||e.estado==='cerrado'||e.cierre?v.executed+eventHours(e):v.executed;return{...a,[k]:{programmed:v.programmed+eventHours(e),executed}}},{}); const areaBase=areas.map((name:any)=>{const v=areaMap[name]||{programmed:0,executed:0};const year=Number(s.session.periodo.split(' ').at(-1)) || new Date().getFullYear();const goal=s.promoterAreaCapacities.find((x:any)=>x.area===name&&x.ano===year)?.horasProyectadasAnuales||0;return{area:name,goal:Number(goal.toFixed(1)),programmed:Number(v.programmed.toFixed(1)),executed:Number(v.executed.toFixed(1)),utilization:pct(v.programmed,goal)}}); const maxArea=Math.max(1,...areaBase.flatMap((x:any)=>[x.goal,x.programmed])); const maxRank=Math.max(1,...areaBase.map((x:any)=>x.programmed)); const decorate=(x:any)=>({...x,goalWidth:x.goal/maxArea*100,programmedWidth:Math.min(100,x.programmed/maxArea*100),rankWidth:x.programmed/maxRank*100,tone:x.utilization>100?'var(--gco-red)':x.utilization>=85?'var(--gco-amber)':'var(--gco-green-dark)'}); const areaCapacity=areaBase.map(decorate).sort((a:any,b:any)=>b.utilization-a.utilization); const areaHours=areaBase.map(decorate).sort((a:any,b:any)=>b.programmed-a.programmed)
     return {areas,eventOptions,statuses,kpis,monthly,hoursPoints,statusMix,statusDonut,totalEvents:events.length,types,areaCapacity,areaHours}
   })
 }
@@ -600,12 +602,16 @@ export class AnalyticsScreenComponent {
       <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="calendar-check" [size]="18"></app-icon><h3 class="font-bold">Periodos</h3></div>
         <div *ngFor="let p of periods()" class="py-3 border-b text-sm"><div class="flex justify-between"><b>{{ p.nombre }}</b><app-chip [tone]="p.estado === 'activo' ? 'green' : 'neutral'">{{ p.estado }}</app-chip></div><div class="text-xs mt-1" style="color:var(--gco-text-2)">Inscripción: {{ p.fechaAperturaInscripcion }} → {{ p.fechaCierreInscripcion }}</div></div>
       </app-card>
-      <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="gauge" [size]="18"></app-icon><h3 class="font-bold">Capacidad administrada por For+</h3></div>
-        <div class="rounded-lg p-4 mb-3" style="background:var(--gco-surface-2)"><b>Horas anuales permitidas por colaborador</b><div class="flex gap-2 mt-3"><input #annual type="number" min="1" [value]="policy()?.horasAnualesPorColaborador || 240" class="in"/><button class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)" (click)="savePolicy(+annual.value)">Guardar</button></div><p class="text-xs mt-2">For+ define este valor por año. El equivalente mensual se calcula para la radiografía de capacidad.</p></div>
-        <div *ngFor="let x of standards()" class="rounded-lg p-4" style="background:var(--gco-surface-2)"><b>{{ x.nombre }}</b><div class="text-xs mt-2">{{ x.horasMensuales }} h/mes · {{ x.horasAnuales }} h/año</div></div>
+      <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="gauge" [size]="18"></app-icon><h3 class="font-bold">Horas anuales permitidas por colaborador</h3></div>
+        <p class="text-xs mb-4" style="color:var(--gco-text-3)">For+ administra por año el máximo de horas que un colaborador puede dedicar a los eventos. Este valor es la base del ICOD, las horas disponibles, la capacidad mensual derivada, los semáforos y el mapa de saturación.</p>
+        <div class="grid grid-cols-[110px_1fr_auto] gap-2 items-end rounded-lg p-4 mb-3" style="background:var(--gco-surface-2)"><label><span class="text-xs font-bold">Año</span><input #policyYear type="number" min="2026" [value]="selectedPolicyYear()" (input)="selectedPolicyYear.set(+policyYear.value)" class="in mt-1"/></label><label><span class="text-xs font-bold">Horas anuales</span><input #annual type="number" min="1" [value]="policyForYear()?.horasAnualesPorColaborador || ''" class="in mt-1" placeholder="Ej. 104"/></label><button class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)" (click)="savePolicy(selectedPolicyYear(),+annual.value)">Guardar año</button></div>
+        <div class="space-y-2"><div *ngFor="let x of policies()" class="flex justify-between rounded-lg p-3 text-sm" style="background:var(--gco-surface-2)"><div><b>Año {{x.ano}}</b><div class="text-xs">Equivalente mensual: {{(x.horasAnualesPorColaborador/12).toFixed(1)}} h</div></div><b>{{x.horasAnualesPorColaborador}} h/año</b></div></div>
       </app-card>
     </div>
-    <app-card class="p-5 mt-4" style="display:block"><h3 class="font-bold mb-1">Horas proyectadas anuales por área promotora</h3><p class="text-xs mb-4">El área registra la meta al crearse; únicamente For+ puede administrarla y editarla para el año actual.</p><div class="space-y-2"><div *ngFor="let x of areaCapacities()" class="grid grid-cols-[1fr_90px_130px_auto] gap-2 items-center rounded-lg p-3" style="background:var(--gco-surface-2)"><b class="text-sm">{{x.area}}</b><span class="text-xs">{{x.ano}}</span><input #hours type="number" min="0" [value]="x.horasProyectadasAnuales" class="in"/><button class="px-3 py-2 rounded-lg text-xs font-bold border bg-white" (click)="saveArea(x.area,x.ano,+hours.value)">Guardar</button></div></div></app-card>
+    <app-card class="p-5 mt-4" style="display:block"><div class="flex flex-wrap justify-between gap-3"><div><h3 class="font-bold mb-1">Horas proyectadas anuales por Área promotora</h3><p class="text-xs mb-4">El Área promotora propone el valor al crearse. For+ lo valida y es el único rol que puede crear, editar o actualizar la proyección de cada año.</p></div><label><span class="text-xs font-bold">Año a administrar</span><input #areaYear type="number" min="2026" [value]="selectedAreaYear()" (input)="selectedAreaYear.set(+areaYear.value)" class="in mt-1 w-32"/></label></div>
+      <div class="grid md:grid-cols-[1fr_150px_auto] gap-2 p-3 mb-4 rounded-lg" style="background:var(--gco-blue-soft)"><select #newArea class="in"><option value="">Selecciona un Área promotora</option><option *ngFor="let a of allAreas()" [value]="a">{{a}}</option></select><input #newHours type="number" min="0" step="0.5" class="in" placeholder="Horas del año"/><button class="px-3 py-2 rounded-lg text-xs font-bold text-white" style="background:var(--gco-green)" (click)="saveArea(newArea.value,selectedAreaYear(),+newHours.value)">Agregar o actualizar</button></div>
+      <div class="space-y-2"><div *ngFor="let x of areaCapacitiesForYear()" class="grid grid-cols-[1fr_110px_150px_auto] gap-2 items-center rounded-lg p-3" style="background:var(--gco-surface-2)"><b class="text-sm">{{x.area}}</b><span class="text-xs">Año {{x.ano}}</span><input #hours type="number" min="0" step="0.5" [value]="x.horasProyectadasAnuales" class="in"/><button class="px-3 py-2 rounded-lg text-xs font-bold border bg-white" (click)="saveArea(x.area,x.ano,+hours.value)">Guardar</button></div><div *ngIf="!areaCapacitiesForYear().length" class="p-6 text-center text-sm">No hay proyecciones registradas para este año.</div></div>
+    </app-card>
     <app-card class="p-5 mt-4" style="display:block"><h3 class="font-bold mb-3">Catálogos configurables</h3><div class="flex flex-wrap gap-2"><app-chip *ngFor="let x of catalogos" tone="blue">{{ x }}</app-chip></div></app-card>`,
 })
 export class AdministrationScreenComponent {
@@ -613,10 +619,15 @@ export class AdministrationScreenComponent {
   constructor(public store: GcoStore) {}
   periods = computed(() => this.store.state().periodConfigurations)
   standards = computed(() => this.store.state().capacityStandards)
+  selectedPolicyYear = signal(new Date().getFullYear())
+  selectedAreaYear = signal(new Date().getFullYear())
+  policies = computed(() => [...this.store.state().capacityPolicies].sort((a:any,b:any)=>b.ano-a.ano))
+  policyForYear = computed(() => this.store.state().capacityPolicies.find((x:any) => x.ano === this.selectedPolicyYear()))
   areaCapacities = computed(() => this.store.state().promoterAreaCapacities)
-  policy = computed(() => this.store.state().capacityPolicies.find((x:any) => x.ano === 2026))
-  saveArea(area:string, ano:number, horas:number) { this.store.updatePromoterAreaCapacity(area, ano, horas, this.store.state().session.userId) }
-  savePolicy(horas:number) { this.store.updateCollaboratorAnnualCapacity(2026, horas, this.store.state().session.userId) }
+  areaCapacitiesForYear = computed(() => this.areaCapacities().filter((x:any)=>x.ano===this.selectedAreaYear()).sort((a:any,b:any)=>a.area.localeCompare(b.area)))
+  allAreas = computed(() => Array.from(new Set([...AREAS, ...this.store.state().events.map((e:any)=>e.areaPromotora||e.area), ...this.areaCapacities().map((x:any)=>x.area)].filter(Boolean))) as string[])
+  saveArea(area:string, ano:number, horas:number) { if(!area || ano<2026 || horas<=0)return; this.store.updatePromoterAreaCapacity(area, ano, horas, this.store.state().session.userId) }
+  savePolicy(ano:number, horas:number) { if(ano<2026 || horas<=0)return; this.store.updateCollaboratorAnnualCapacity(ano, horas, this.store.state().session.userId) }
 }
 
 /* =========================================================================

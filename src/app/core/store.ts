@@ -212,17 +212,18 @@ export class GcoStore {
     if (['aprobado', 'aprobado_condicionado'].includes(to)) {
       const model: any = ev.model || {}
       if (model.requiereInscripcion === false && model.requiereAprobacionInvitados) {
-        const configuredGroups = (model.gruposAprobacionInvitados || []).length ? model.gruposAprobacionInvitados : [{ id: 'legacy', nombre: 'Invitados definidos', correoAprobador: model.correoAprobadorInvitados, instrucciones: model.instruccionesAprobacionInvitados, personasCorreos: model.personasAprobacionCorreos || [] }]
+        const configuredGroups = (model.gruposAprobacionInvitados || []).length ? model.gruposAprobacionInvitados : [{ id: 'legacy', nombre: 'Invitados definidos', correosAprobadores: model.correoAprobadorInvitados ? [model.correoAprobadorInvitados] : [], correoAprobador: model.correoAprobadorInvitados, instrucciones: model.instruccionesAprobacionInvitados, personasCorreos: model.personasAprobacionCorreos || [] }]
         for (const group of configuredGroups) {
-          if (!group.correoAprobador || !(group.personasCorreos || []).length) continue
+          const groupApprovers = group.correosAprobadores || (group.correoAprobador ? [group.correoAprobador] : [])
+          if (!groupApprovers.length || !(group.personasCorreos || []).length) continue
           const selected = new Set((group.personasCorreos || []).map((x: string) => x.toLowerCase()))
           const targetEnrollments = nextEnrollments.filter((en) => { if (en.eventId !== id) return false; const u = USERS[en.userId]; return !!u && selected.has(u.correo.toLowerCase()) })
-          const already = nextApprovals.some((a) => a.eventId === id && a.estado === 'pendiente' && a.correosAprobadores?.includes(group.correoAprobador))
+          const already = nextApprovals.some((a) => a.eventId === id && a.estado === 'pendiente' && groupApprovers.every((correo:string) => a.correosAprobadores?.includes(correo)))
           if (!targetEnrollments.length || already) continue
-          const approval: ApprovalRequest = { id: uid('APR'), eventId: id, enrollmentIds: targetEnrollments.map((x) => x.id), userIds: targetEnrollments.map((x) => x.userId), approverType: 'aprobador_especifico', approvers: [group.correoAprobador], correosAprobadores: [group.correoAprobador], regla: 'todos', fechaLimite: model.fecha || '', instrucciones: group.instrucciones || 'Autorizar asistencia', observacionObligatoriaAprobar: false, recordatorios: true, numeroRecordatorios: 0, escalado: false, comportamientoAlVencer: 'escalar', estado: 'pendiente', respuestas: [], createdBy: actor, createdAt: nowISO() }
+          const approval: ApprovalRequest = { id: uid('APR'), eventId: id, enrollmentIds: targetEnrollments.map((x) => x.id), userIds: targetEnrollments.map((x) => x.userId), approverType: groupApprovers.length > 1 ? 'varios' : 'aprobador_especifico', approvers: groupApprovers, correosAprobadores: groupApprovers, regla: 'todos', fechaLimite: model.fecha || '', instrucciones: group.instrucciones || 'Autorizar asistencia', observacionObligatoriaAprobar: false, recordatorios: true, numeroRecordatorios: 0, escalado: false, comportamientoAlVencer: 'escalar', estado: 'pendiente', respuestas: [], createdBy: actor, createdAt: nowISO() }
           nextApprovals = [approval, ...nextApprovals]
           nextEnrollments = nextEnrollments.map((en) => (targetEnrollments.some((t) => t.id === en.id) ? { ...en, approvalState: 'pendiente' as const, liderNotificado: true, fechaNotificacionLider: nowISO() } : en))
-          nextNotifications = notif({ ...this.s, notifications: nextNotifications }, { kind: 'aprobacion', destinatarioRol: Role.Lider, destinatarioCorreo: group.correoAprobador, titulo: 'Aprobación formal requerida', descripcion: `Tienes ${targetEnrollments.length} persona(s) del grupo “${group.nombre || 'Invitados'}” por aprobar para “${ev.nombre}”.`, requiereAccion: true, rel: approval.id })
+          for (const correo of groupApprovers) nextNotifications = notif({ ...this.s, notifications: nextNotifications }, { kind: 'aprobacion', destinatarioRol: Role.Lider, destinatarioCorreo: correo, titulo: 'Aprobación formal requerida', descripcion: `Tienes ${targetEnrollments.length} persona(s) del grupo “${group.nombre || 'Invitados'}” por aprobar para “${ev.nombre}”.`, requiereAccion: true, rel: approval.id })
         }
       }
     }
@@ -317,11 +318,47 @@ export class GcoStore {
     const exists = this.s.capacityPolicies.some((x) => x.ano === ano)
     this.commit({ ...this.s, capacityPolicies: exists ? this.s.capacityPolicies.map((x) => x.ano === ano ? item : x) : [item, ...this.s.capacityPolicies], capacityStandards: this.s.capacityStandards.map((x) => ({ ...x, horasAnuales: horas, horasMensuales: Math.round((horas / 12) * 10) / 10 })), audit: audit(this.s, { actor, action: 'capacity.collaborator.update', entity: 'capacity_policy', entityId: String(ano), after: `${horas} h/año` }) })
   }
-  recordCalendarResponse(eventId: string, userId: string, response: 'aceptada' | 'rechazada' | 'tentativa', actor: string) {
-    const citation = this.s.citations.find((x) => x.eventId === eventId && x.userId === userId)
-    const citations = citation ? this.s.citations.map((x) => x.id === citation.id ? { ...x, respuestaCalendario: response } : x) : this.s.citations
-    this.commit({ ...this.s, citations, audit: audit(this.s, { actor, action: 'citation.calendar_response', entity: 'event', entityId: eventId, after: response, comment: 'La respuesta de calendario confirma intención, no asistencia ejecutada.' }) })
+  isAttendanceConfirmationOpen(eventId: string) {
+    const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
+    const configured = ev.confirmacionAsistenciaHabilitada ?? !!(ev.model as any)?.confirmacionAsistenciaHabilitada
+    if (!configured) return false
+    const sessions = ev.sesiones || []
+    const last = sessions.length ? [...sessions].sort((a:any,b:any) => `${a.fecha}${a.fin || a.horaFin || ''}`.localeCompare(`${b.fecha}${b.fin || b.horaFin || ''}`)).at(-1) as any : null
+    const date = last?.fecha || ev.fecha
+    const end = last?.fin || last?.horaFin || (ev.model as any)?.horaFin || '23:59'
+    if (!date) return configured
+    return new Date(`${date}T${end}:00`).getTime() > Date.now()
   }
+  setAttendanceConfirmation(eventId: string, enabled: boolean, actor: string) {
+    const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
+    if (enabled && !this.isAttendanceConfirmationOpen(eventId) && (ev.confirmacionAsistenciaHabilitada ?? !!(ev.model as any)?.confirmacionAsistenciaHabilitada)) return false
+    this.commit({ ...this.s, events: this.s.events.map((x) => x.id === eventId ? { ...x, confirmacionAsistenciaHabilitada: enabled, model: { ...(x.model || {}), confirmacionAsistenciaHabilitada: enabled }, updatedAt: nowISO() } : x), audit: audit(this.s, { actor, action: enabled ? 'attendance.confirmation.enable' : 'attendance.confirmation.disable', entity: 'event', entityId: eventId, after: enabled ? 'habilitada' : 'deshabilitada' }) })
+    return true
+  }
+  confirmOwnAttendance(eventId: string, userId: string, actor: string) {
+    const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
+    if (!this.isAttendanceConfirmationOpen(eventId)) return false
+    const existing = this.s.attendance.find((x) => x.eventId === eventId && x.userId === userId)
+    const att: Attendance = existing ? { ...existing, estado: 'asistio', confirmadaPorParticipante: true, fechaRegistro: nowISO(), registradoPor: actor } : { id: uid('ASI'), eventId, sessionId: ev.sesiones[0]?.nombre || 'principal', userId, estado: 'asistio', minutosAsistidos: 0, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor, confirmadaPorParticipante: true }
+    this.commit({ ...this.s, attendance: [att, ...this.s.attendance.filter((x) => !(x.eventId === eventId && x.userId === userId))], enrollments: this.s.enrollments.map((x) => x.eventId === eventId && x.userId === userId ? { ...x, estadoAsistencia: 'asistio' } : x), audit: audit(this.s, { actor, action: 'attendance.self_confirm', entity: 'event', entityId: eventId, after: 'confirmada' }) })
+    return true
+  }
+  finalizeAttendanceConfirmation(eventId: string, actor: string) {
+    const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
+    const participants = this.s.enrollments.filter((x) => x.eventId === eventId && x.estadoInscripcion !== 'cancelado' && x.estadoCupo !== 'rechazado')
+    let attendance = [...this.s.attendance]
+    let enrollments = [...this.s.enrollments]
+    for (const en of participants) {
+      if (!attendance.some((a) => a.eventId === eventId && a.userId === en.userId && a.estado === 'asistio')) {
+        const att: Attendance = { id: uid('ASI'), eventId, sessionId: ev.sesiones[0]?.nombre || 'principal', userId: en.userId, estado: 'no_asistio', minutosAsistidos: 0, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor }
+        attendance = [att, ...attendance.filter((a) => !(a.eventId === eventId && a.userId === en.userId))]
+        enrollments = enrollments.map((x) => x.id === en.id ? { ...x, estadoAsistencia: 'no_asistio' } : x)
+      }
+    }
+    this.commit({ ...this.s, attendance, enrollments, events: this.s.events.map((x) => x.id === eventId ? { ...x, confirmacionAsistenciaHabilitada: false, model: { ...(x.model || {}), confirmacionAsistenciaHabilitada: false }, estado: 'pendiente_cierre', updatedAt: nowISO() } : x), audit: audit(this.s, { actor, action: 'attendance.confirmation.close', entity: 'event', entityId: eventId, after: 'deshabilitada', comment: 'Pendientes registrados como no asistentes.' }) })
+    return true
+  }
+
   addConfirmedAttendee(eventId: string, userId: string, actor: string) {
     this.recordAttendance(eventId, userId, 'pendiente', actor, 0)
   }

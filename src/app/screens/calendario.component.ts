@@ -88,6 +88,8 @@ const PERSONAL_THEME: Record<string, Theme> = {
   invitado: { bg: '#f2eaff', border: '#bea0e5', fg: '#7e3fb2' },
   disponible: { bg: '#eef3f7', border: '#cbd5df', fg: '#536274' },
   pendiente: { bg: '#fff7d6', border: '#f2c94c', fg: '#9a6700' },
+  confirmar: { bg: '#fff0e5', border: '#f2b27f', fg: '#c35b13' },
+  confirmada: { bg: '#e8f7ec', border: '#86c995', fg: '#247a35' },
   rechazado: { bg: '#fde8ec', border: '#f1a5b2', fg: '#b4233f' },
   neutro: { bg: '#f6f7f9', border: '#d9dee5', fg: '#7b8794' },
 }
@@ -313,6 +315,8 @@ function itemFromEvent(event: GcoEvent, index: number, visibleMonth: Date): Cale
               <app-chip *ngIf="eventById(selected().id).estado === 'inscripciones_abiertas'" tone="green">Inscripción activa</app-chip>
               <app-chip *ngIf="isMandatory(eventById(selected().id))" tone="amber">Asistencia obligatoria</app-chip>
               <app-chip *ngIf="currentEnrollment()" [tone]="currentEnrollment().approvalState === 'pendiente' ? 'amber' : currentEnrollment().approvalState === 'rechazado' || currentEnrollment().approvalState === 'rechazada' ? 'red' : 'blue'">{{ enrollmentStatusLabel(currentEnrollment()) }}</app-chip>
+              <app-chip *ngIf="personalStatusKey(eventById(selected().id)) === 'confirmar_asistencia'" tone="amber">Pendiente de confirmar asistencia</app-chip>
+              <app-chip *ngIf="personalStatusKey(eventById(selected().id)) === 'asistencia_confirmada'" tone="green">Asistencia confirmada</app-chip>
               <app-chip *ngIf="!currentEnrollment() && isInvited(eventById(selected().id))" tone="purple">Invitado por el área promotora</app-chip>
             </div>
             <div class="rounded-[12px] border p-4" style="border-color:var(--gco-border)">
@@ -332,6 +336,7 @@ function itemFromEvent(event: GcoEvent, index: number, visibleMonth: Date): Cale
             <div *ngIf="feedback()" class="rounded-lg p-3 text-sm" style="background:var(--gco-green-soft)">{{ feedback() }}</div>
           </div>
           <div class="flex items-center justify-end gap-3 mt-5">
+            <app-btn *ngIf="!isManagement() && personalStatusKey(eventById(selected().id)) === 'confirmar_asistencia'" icon="user-check" (clicked)="confirmAttendance()">Confirmar asistencia</app-btn>
             <app-btn *ngIf="!isManagement() && !currentEnrollment() && eventById(selected().id)?.estado === 'inscripciones_abiertas'" icon="user-check" (clicked)="enrollSelected()">Inscribirme</app-btn>
             <button *ngIf="isManagement()" (click)="router.navigateByUrl('/evento/' + selected().id)" class="fx inline-flex items-center gap-2 rounded-[10px] px-4 py-2.5 text-sm font-bold text-white" style="background:var(--gco-navy)">Ver detalle <app-icon name="bar-chart-3" [size]="15" /></button>
           </div>
@@ -384,6 +389,8 @@ export class CalendarioComponent {
       { key: 'pendiente_aprobacion', label: 'Pendiente de aprobación' },
       { key: 'aprobada', label: 'Participación aprobada' },
       { key: 'rechazada', label: 'Participación rechazada' },
+      { key: 'confirmar_asistencia', label: 'Confirmar asistencia' },
+      { key: 'asistencia_confirmada', label: 'Asistencia confirmada' },
       { key: 'obligatoria', label: 'Asistencia obligatoria' },
       { key: 'inscripciones_cerradas', label: 'Inscripciones cerradas' },
       { key: 'proximo', label: 'Próximo' },
@@ -473,6 +480,8 @@ export class CalendarioComponent {
       { label: 'Inscrito / aprobado', ...PERSONAL_THEME['inscrito'] },
       { label: 'Pendiente de aprobación', ...PERSONAL_THEME['pendiente'] },
       { label: 'Participación rechazada', ...PERSONAL_THEME['rechazado'] },
+      { label: 'Confirmar asistencia', ...PERSONAL_THEME['confirmar'] },
+      { label: 'Asistencia confirmada', ...PERSONAL_THEME['confirmada'] },
       { label: 'Asistencia obligatoria', ...PERSONAL_THEME['obligatorio'] },
       { label: 'Finalizado / cancelado', ...PERSONAL_THEME['neutro'] },
     ]
@@ -529,6 +538,10 @@ export class CalendarioComponent {
     if (event.estado === 'cancelado') return 'cancelado'
     if (event.estado === 'cerrado') return 'finalizado'
     const enrollment: any = this.personalEnrollment(event.id)
+    const attendance = this.attendance().find((a:any) => a.eventId === event.id && a.userId === this.userId())
+    const confirmationEnabled = this.store.isAttendanceConfirmationOpen(event.id)
+    if (attendance?.estado === 'asistio' && attendance?.confirmadaPorParticipante) return 'asistencia_confirmada'
+    if (confirmationEnabled && enrollment && enrollment.estadoAsistencia === 'pendiente') return 'confirmar_asistencia'
     if (enrollment?.approvalState === 'rechazado' || enrollment?.estadoCupo === 'rechazado') return 'rechazada'
     if (enrollment?.approvalState === 'pendiente') return 'pendiente_aprobacion'
     if (enrollment?.approvalState === 'aprobado' || enrollment?.estadoCupo === 'aprobado') return 'aprobada'
@@ -539,7 +552,7 @@ export class CalendarioComponent {
     return 'proximo'
   }
   personalStatusLabel(event: any): string {
-    const labels: Record<string,string> = { disponible:'Disponible para inscripción', inscrito:'Inscrito', pendiente_aprobacion:'Pendiente de aprobación', aprobada:'Participación aprobada', rechazada:'Participación rechazada', obligatoria:'Asistencia obligatoria', inscripciones_cerradas:'Inscripciones cerradas', proximo:'Próximo', finalizado:'Finalizado', cancelado:'Cancelado' }
+    const labels: Record<string,string> = { confirmar_asistencia:'Confirmar asistencia', asistencia_confirmada:'Asistencia confirmada', disponible:'Disponible para inscripción', inscrito:'Inscrito', pendiente_aprobacion:'Pendiente de aprobación', aprobada:'Participación aprobada', rechazada:'Participación rechazada', obligatoria:'Asistencia obligatoria', inscripciones_cerradas:'Inscripciones cerradas', proximo:'Próximo', finalizado:'Finalizado', cancelado:'Cancelado' }
     return labels[this.personalStatusKey(event)] || 'Próximo'
   }
   life = (id: string) => getEventLifecycle(this.eventById(id), this.attendanceCount(id))
@@ -555,6 +568,8 @@ export class CalendarioComponent {
     if (!event) return DEFAULT_TYPE_THEME
     if (this.isManagement()) return MANAGEMENT_STATE_THEME[event.estado] ?? MANAGEMENT_STATE_THEME['aprobado']
     const key = this.personalStatusKey(event)
+    if (key === 'confirmar_asistencia') return PERSONAL_THEME['confirmar']
+    if (key === 'asistencia_confirmada') return PERSONAL_THEME['confirmada']
     if (key === 'pendiente_aprobacion') return PERSONAL_THEME['pendiente']
     if (key === 'rechazada') return PERSONAL_THEME['rechazado']
     if (key === 'obligatoria') return PERSONAL_THEME['obligatorio']
@@ -571,6 +586,11 @@ export class CalendarioComponent {
   sessionId = (session: any) => session.id || session.nombre
   toggleSession(id: string, checked: boolean) {
     this.selectedSessions.set(checked ? [...this.selectedSessions(), id] : this.selectedSessions().filter((x) => x !== id))
+  }
+  confirmAttendance() {
+    const s = this.selected(); if (!s) return
+    const ok = this.store.confirmOwnAttendance(s.id, this.userId(), this.userId())
+    this.feedback.set(ok ? 'Tu asistencia quedó confirmada.' : 'La confirmación de asistencia no está habilitada para este evento.')
   }
   enrollSelected() {
     const s = this.selected()

@@ -108,7 +108,13 @@ export class EfBasicInfoComponent {
             </div>
           </ef-field>
           <div class="grid sm:grid-cols-2 gap-3">
-            <ef-field label="Correo del líder o aprobador"><ef-text [value]="draftEmail" (valueChange)="draftEmail=$event" placeholder="aprobador@sistecredito.com" /></ef-field>
+            <ef-field label="Líderes o aprobadores del Directorio Activo">
+              <select multiple class="in min-h-28" [value]="draftApprovers" (change)="setDraftApprovers($event)">
+                <option *ngFor="let u of approverDirectory" [value]="u.correo">{{ u.nombre }} · {{ u.cargo }} · {{ u.correo }}</option>
+              </select>
+              <div class="text-[10px] mt-1" style="color:var(--gco-text-3)">Mantén presionada Ctrl (Windows) o Cmd (Mac) para seleccionar varios aprobadores.</div>
+              <div class="flex flex-wrap gap-1 mt-2"><span *ngFor="let correo of draftApprovers" class="rounded-full px-2 py-1 text-[10px]" style="background:var(--gco-green-soft);color:var(--gco-green-dark)">{{ approverName(correo) }}</span></div>
+            </ef-field>
             <ef-field label="Nombre del grupo"><ef-text [value]="draftName" (valueChange)="draftName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
           </div>
           <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="draftInstructions" (valueChange)="draftInstructions=$event" placeholder="Ej. Validar disponibilidad y autorizar asistencia." /></ef-field>
@@ -119,7 +125,7 @@ export class EfBasicInfoComponent {
           <div *ngIf="groups().length" class="space-y-2">
             <div *ngFor="let g of groups()" class="rounded-lg bg-white border p-3 text-xs">
               <div class="flex justify-between gap-3">
-                <div><b>{{ g.nombre }}</b><div class="mt-1">{{ g.personasCorreos.length }} persona(s) · {{ g.correoAprobador }}</div><div class="mt-1" style="color:var(--gco-text-3)">{{ g.instrucciones }}</div></div>
+                <div><b>{{ g.nombre }}</b><div class="mt-1">{{ g.personasCorreos.length }} persona(s) · {{ groupApprovers(g).length }} aprobador(es)</div><div class="mt-1" style="color:var(--gco-text-3)">{{ groupApprovers(g).join(' · ') }}</div><div class="mt-1" style="color:var(--gco-text-3)">{{ g.instrucciones }}</div></div>
                 <div class="flex gap-2"><button type="button" class="font-bold" (click)="editGroup(g)">Editar</button><button type="button" class="font-bold" style="color:var(--gco-red)" (click)="deleteGroup(g.id)">Eliminar</button></div>
               </div>
               <div class="mt-2 flex flex-wrap gap-1"><span *ngFor="let correo of g.personasCorreos" class="rounded-full px-2 py-1" style="background:var(--gco-surface-2)">{{ personName(correo) }}</span></div>
@@ -142,10 +148,11 @@ export class EfAudienceComponent {
     { value: 'personas', label: 'Personas específicas' },
     { value: 'cargos', label: 'Cargos' },
   ]
+  approverDirectory = Object.values(USERS).filter((u:any) => u.roles?.includes('lider') || u.permisos?.includes('Responder aprobaciones'))
   approvalArea = 'todas'
   approvalCargo = 'todos'
   draftName = ''
-  draftEmail = ''
+  draftApprovers: string[] = []
   draftInstructions = 'Validar disponibilidad y autorizar asistencia.'
   draftPeople: string[] = []
   editingId = ''
@@ -170,19 +177,22 @@ export class EfAudienceComponent {
     this.draftPeople = checked ? [...new Set([...this.draftPeople, ...available])] : this.draftPeople.filter((x) => !available.includes(x))
   }
   saveGroup() {
-    if (!this.draftPeople.length || !this.draftEmail.includes('@')) return
-    const group: ApprovalGroup = { id: this.editingId || `GRP-${Date.now()}`, nombre: this.draftName.trim() || `Grupo ${this.groups().length + 1}`, correoAprobador: this.draftEmail.trim(), instrucciones: this.draftInstructions.trim() || 'Validar disponibilidad y autorizar asistencia.', personasCorreos: [...this.draftPeople] }
+    if (!this.draftPeople.length || !this.draftApprovers.length) return
+    const group: ApprovalGroup = { id: this.editingId || `GRP-${Date.now()}`, nombre: this.draftName.trim() || `Grupo ${this.groups().length + 1}`, correosAprobadores: [...this.draftApprovers], correoAprobador: this.draftApprovers[0], instrucciones: this.draftInstructions.trim() || 'Validar disponibilidad y autorizar asistencia.', personasCorreos: [...this.draftPeople] }
     const next = this.editingId ? this.groups().map((g) => g.id === this.editingId ? group : g) : [...this.groups(), group]
-    this.patch.emit({ gruposAprobacionInvitados: next, personasAprobacionCorreos: [...new Set(next.flatMap((g) => g.personasCorreos))], correoAprobadorInvitados: next[0]?.correoAprobador || '', instruccionesAprobacionInvitados: next[0]?.instrucciones || '' })
+    this.patch.emit({ gruposAprobacionInvitados: next, personasAprobacionCorreos: [...new Set(next.flatMap((g) => g.personasCorreos))], correoAprobadorInvitados: (next[0]?.correosAprobadores || (next[0]?.correoAprobador ? [next[0].correoAprobador] : []))[0] || '', instruccionesAprobacionInvitados: next[0]?.instrucciones || '' })
     this.cancelEdit()
   }
-  editGroup(g: ApprovalGroup) { this.editingId = g.id; this.draftName = g.nombre; this.draftEmail = g.correoAprobador; this.draftInstructions = g.instrucciones; this.draftPeople = [...g.personasCorreos] }
+  editGroup(g: ApprovalGroup) { this.editingId = g.id; this.draftName = g.nombre; this.draftApprovers = [...this.groupApprovers(g)]; this.draftInstructions = g.instrucciones; this.draftPeople = [...g.personasCorreos] }
   deleteGroup(id: string) {
     const next = this.groups().filter((g) => g.id !== id)
     this.patch.emit({ gruposAprobacionInvitados: next, personasAprobacionCorreos: [...new Set(next.flatMap((g) => g.personasCorreos))] })
     if (this.editingId === id) this.cancelEdit()
   }
-  cancelEdit() { this.editingId = ''; this.draftName = ''; this.draftEmail = ''; this.draftInstructions = 'Validar disponibilidad y autorizar asistencia.'; this.draftPeople = [] }
+  cancelEdit() { this.editingId = ''; this.draftName = ''; this.draftApprovers = []; this.draftInstructions = 'Validar disponibilidad y autorizar asistencia.'; this.draftPeople = [] }
+  setDraftApprovers(event: Event) { this.draftApprovers = Array.from((event.target as HTMLSelectElement).selectedOptions).map((o) => o.value) }
+  groupApprovers(g: ApprovalGroup) { return g.correosAprobadores || (g.correoAprobador ? [g.correoAprobador] : []) }
+  approverName(correo: string) { const u:any = Object.values(USERS).find((x:any) => x.correo === correo); return u ? `${u.nombre} · ${u.correo}` : correo }
   setScope(value: string) {
     this.patch.emit({ scopes: [value], convocatoria: value === 'todo' ? 'abierta' : 'directa', publicoAbierto: value === 'todo' })
   }
