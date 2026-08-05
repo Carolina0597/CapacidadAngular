@@ -396,17 +396,25 @@ export class PersonalCapacityDashboardComponent {
 
     <div class="grid xl:grid-cols-[1.7fr_.8fr] gap-4 mb-4">
       <app-card class="p-6" style="display:block">
-        <div class="flex flex-col md:flex-row md:items-start justify-between gap-3"><div><h3 class="font-extrabold text-lg">Tendencia mensual de eventos y participación</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Selecciona un mes para consultar los eventos creados, las personas invitadas, las asistentes y la utilización de cupos.</p></div><app-chip tone="blue">{{ vm().selected.label }} 2026</app-chip></div>
+        <div class="flex flex-col md:flex-row md:items-start justify-between gap-3"><div><h3 class="font-extrabold text-lg">Tendencia mensual de eventos y participación</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Selecciona un mes para consultar los eventos creados, las personas invitadas, las asistentes y la utilización de cupos.</p></div><app-chip tone="blue">{{ vm().selected.label }} {{ selectedYear() }}</app-chip></div>
         <svg viewBox="0 0 100 64" class="w-full h-72 mt-4" preserveAspectRatio="xMidYMid meet" style="overflow:visible">
           <line *ngFor="let y of grid" x1="6" x2="97" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb" stroke-width=".65"/>
           <polyline [attr.points]="vm().invitedPoints" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
           <polyline [attr.points]="vm().attendeePoints" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          <g *ngFor="let p of vm().chartPoints" (click)="selectedMonth.set(p.month)" style="cursor:pointer">
+          <g *ngFor="let p of vm().chartPoints" (click)="selectedMonth.set(p.month)" (mouseenter)="hoveredMonth.set(p.month)" (mouseleave)="hoveredMonth.set(null)" style="cursor:pointer">
             <circle [attr.cx]="p.cx" [attr.cy]="p.iy" r="2" fill="#2563eb"/><circle [attr.cx]="p.cx" [attr.cy]="p.ay" r="2" fill="#16a34a"/>
             <circle *ngIf="selectedMonth()===p.month" [attr.cx]="p.cx" cy="31" r="4" fill="none" stroke="#0f2747" stroke-width=".8"/>
             <text [attr.x]="p.cx" y="61" text-anchor="middle" font-size="3.8" [attr.fill]="selectedMonth()===p.month ? '#0f2747' : '#64748b'" font-weight="700">{{ p.label }}</text>
           </g>
         </svg>
+        <div *ngIf="vm().hovered" class="rounded-xl border p-3 text-xs grid grid-cols-2 gap-2 mb-3" style="background:white;box-shadow:var(--gco-sh-pop)">
+          <b class="col-span-2">{{ vm().hovered.label }} {{ selectedYear() }}</b>
+          <span>Eventos proyectados: <b>{{ vm().hovered.events.length }}</b></span>
+          <span>Eventos realizados: <b>{{ vm().hovered.executedEvents }}</b></span>
+          <span>Personas invitadas: <b>{{ vm().hovered.invited }}</b></span>
+          <span>Personas asistentes: <b>{{ vm().hovered.attendees }}</b></span>
+          <span class="col-span-2">Porcentaje de asistencia: <b>{{ vm().hovered.attendancePct }}%</b></span>
+        </div>
         <div class="flex flex-wrap gap-5 text-xs"><span class="inline-flex items-center gap-2"><i class="w-4 h-1 rounded bg-blue-600"></i>Invitados</span><span class="inline-flex items-center gap-2"><i class="w-4 h-1 rounded bg-green-600"></i>Asistentes</span><span>Haz clic sobre un mes para ver el detalle.</span></div>
       </app-card>
 
@@ -422,6 +430,7 @@ export class PromoterCapacityDashboardComponent {
   readonly inputStyle = inputStyle
   selectedArea = signal('')
   selectedMonth = signal(PERIOD_MONTH['Agosto'] || '08')
+  hoveredMonth = signal<string|null>(null)
   selectedYear = signal(2026)
   yearOptions = [2025, 2026, 2027]
   help = signal(false)
@@ -443,12 +452,14 @@ export class PromoterCapacityDashboardComponent {
       const invited=eventRows.reduce((a:number,x:any)=>a+x.invited,0), attendees=eventRows.reduce((a:number,x:any)=>a+x.attendees,0), attendancePct=pct(attendees,invited)
       const projected=events.reduce((a:number,e:any)=>a+eventHours(e),0)
       const executed=events.filter((e:any)=>s.attendance.some((a:any)=>a.eventId===e.id)||e.estado==='cerrado'||e.cierre).reduce((a:number,e:any)=>a+eventHours(e),0)
-      return {month,label,events,eventRows,invited,attendees,attendancePct,projected,executed,reading:invited?`${attendees} de ${invited} personas asistieron. ${attendancePct>=80?'La convocatoria tuvo una respuesta saludable.':'Hay oportunidad de mejorar confirmación, recordatorios o pertinencia de la convocatoria.'}`:'Aún no hay personas invitadas registradas para este mes.'}
+      const executedEvents=events.filter((e:any)=>s.attendance.some((a:any)=>a.eventId===e.id)||e.estado==='cerrado'||e.cierre).length
+      return {month,label,events,eventRows,invited,attendees,attendancePct,projected,executed,executedEvents,reading:invited?`${attendees} de ${invited} personas asistieron. ${attendancePct>=80?'La convocatoria tuvo una respuesta saludable.':'Hay oportunidad de mejorar confirmación, recordatorios o pertinencia de la convocatoria.'}`:'Aún no hay personas invitadas registradas para este mes.'}
     })
     const max=Math.max(...months.flatMap((m:any)=>[m.invited,m.attendees]),1)
     const chartPoints=months.map((m:any,i:number)=>({month:m.month,label:m.label,cx:7+i*(88/11),iy:54-(m.invited/max)*42,ay:54-(m.attendees/max)*42}))
     const invitedPoints=chartPoints.map((p:any)=>`${p.cx},${p.iy}`).join(' '), attendeePoints=chartPoints.map((p:any)=>`${p.cx},${p.ay}`).join(' ')
     const selected=months.find((m:any)=>m.month===this.selectedMonth()) || months[7] || months[0]
+    const hovered=months.find((m:any)=>m.month===this.hoveredMonth()) || null
     const annualProjected=months.reduce((a:number,m:any)=>a+m.projected,0), annualExecuted=months.reduce((a:number,m:any)=>a+m.executed,0)
     const allInvited=months.reduce((a:number,m:any)=>a+m.invited,0), allAttendees=months.reduce((a:number,m:any)=>a+m.attendees,0)
     const capacityKpis=[
@@ -457,7 +468,7 @@ export class PromoterCapacityDashboardComponent {
       {icon:'calendar-days',l:'Proyectadas este mes',v:`${selected.projected.toFixed(1)} h`,h:`${pct(selected.projected,monthlyGoal)}% de la meta mensual de ${monthlyGoal.toFixed(1)} h`},
       {icon:'circle-check-big',l:'Consumidas a la fecha',v:`${selected.executed.toFixed(1)} h`,h:`${pct(selected.executed,selected.projected)}% de las horas proyectadas del mes`},
     ]
-    return {area,user,capacityKpis,months,selected,chartPoints,invitedPoints,attendeePoints,sub:`Análisis de capacidad, convocatoria, asistencia y cupos de los eventos creados por ${area}.`}
+    return {area,user,capacityKpis,months,selected,hovered,chartPoints,invitedPoints,attendeePoints,sub:`Análisis de capacidad, convocatoria, asistencia y cupos de los eventos creados por ${area}.`}
   })
 }
 

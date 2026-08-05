@@ -24,8 +24,7 @@ type Patch = Partial<EventModel>
         <ef-text [value]="m.nombre" (valueChange)="patch.emit({ nombre: $event })" placeholder="Ej. Taller de liderazgo" [error]="!!errors['nombre']" />
       </ef-field>
       <ef-field label="Áreas promotoras" [required]="true" [error]="errors['areaPrincipal']" hint="Selecciona una o varias áreas de la compañía.">
-        <select multiple class="in min-h-36" (change)="setAreas($event)"><option *ngFor="let a of areas" [value]="a" [selected]="areaValues().includes(a)">{{ a }}</option></select>
-        <div class="text-[10px] mt-1" style="color:var(--gco-text-3)">Puedes seleccionar una o varias opciones con Ctrl (Windows) o Cmd (Mac).</div>
+        <ef-multi-select-dropdown [values]="areaValues()" [options]="areas" placeholder="Selecciona una o varias áreas" (valuesChange)="setAreasValues($event)" />
       </ef-field>
       <ef-grid>
         <ef-field label="Responsable del evento" [required]="true" [error]="errors['responsable']">
@@ -59,7 +58,7 @@ export class EfBasicInfoComponent {
   tipoOptions = Object.entries(ACT).map(([value, [label, p]]) => ({ value, label, desc: `Prioridad automática: ${p}` }))
   areaValues = () => [this.m.areaPrincipal, ...this.m.areasAdicionales].filter(Boolean)
   prioridades = PRIORIDADES
-  setAreas(event: Event) { const values=Array.from((event.target as HTMLSelectElement).selectedOptions).map(o=>o.value); this.patch.emit({areaPrincipal:values[0]||'',areasAdicionales:values.slice(1)}) }
+  setAreasValues(values: string[]) { this.patch.emit({areaPrincipal:values[0]||'',areasAdicionales:values.slice(1)}) }
   setTipo(v: string) {
     const suggested = v ? (ACT as any)[v][1] : ''
     this.patch.emit({ tipo: v as any, tipoOtro: v === 'otras' ? this.m.tipoOtro : '', prioridad: v === 'otras' ? this.m.prioridad : suggested })
@@ -111,11 +110,7 @@ export class EfBasicInfoComponent {
           </ef-field>
           <div class="grid sm:grid-cols-2 gap-3">
             <ef-field label="Líderes o aprobadores del Directorio Activo">
-              <select multiple class="in min-h-28" [value]="draftApprovers" (change)="setDraftApprovers($event)">
-                <option *ngFor="let u of approverDirectory" [value]="u.correo">{{ u.nombre }} · {{ u.cargo }} · {{ u.correo }}</option>
-              </select>
-              <div class="text-[10px] mt-1" style="color:var(--gco-text-3)">Mantén presionada Ctrl (Windows) o Cmd (Mac) para seleccionar varios aprobadores.</div>
-              <div class="flex flex-wrap gap-1 mt-2"><span *ngFor="let correo of draftApprovers" class="rounded-full px-2 py-1 text-[10px]" style="background:var(--gco-green-soft);color:var(--gco-green-dark)">{{ approverName(correo) }}</span></div>
+              <ef-multi-select-dropdown [values]="draftApprovers" [options]="approverOptions" placeholder="Selecciona uno o varios aprobadores" (valuesChange)="draftApprovers=$event" />
             </ef-field>
             <ef-field label="Nombre del grupo"><ef-text [value]="draftName" (valueChange)="draftName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
           </div>
@@ -151,6 +146,7 @@ export class EfAudienceComponent {
     { value: 'cargos', label: 'Cargos' },
   ]
   approverDirectory = Object.values(USERS).filter((u:any) => u.roles?.includes('lider') || u.permisos?.includes('Responder aprobaciones'))
+  approverOptions = this.approverDirectory.map((u:any)=>({ value:u.correo, label:u.nombre, description:`${u.cargo} · ${u.correo}` }))
   approvalArea = 'todas'
   approvalCargo = 'todos'
   draftName = ''
@@ -208,7 +204,7 @@ export class EfAudienceComponent {
   template: `
     <div class="rounded-xl p-4 space-y-4" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
       <div><div class="font-bold text-sm flex items-center gap-2"><app-icon name="user-plus" [size]="16" /> Seleccionar personas</div><p class="text-xs mt-1" style="color:var(--gco-text-3)">Puedes buscarlas en el Directorio Activo o adjuntar un Excel/CSV con los correos.</p></div>
-      <ef-field label="Directorio Activo"><select multiple class="in min-h-40" (change)="setDirectoryPeople($event)"><option *ngFor="let p of people" [value]="p" [selected]="selected().includes(p)">{{ p }}</option></select><div class="text-[10px] mt-1" style="color:var(--gco-text-3)">Selecciona una o varias personas con Ctrl (Windows) o Cmd (Mac).</div></ef-field>
+      <ef-field label="Directorio Activo"><ef-multi-select-dropdown [values]="selected()" [options]="people" placeholder="Selecciona una o varias personas" (valuesChange)="setDirectoryPeopleValues($event)" /></ef-field>
       <div class="flex flex-wrap gap-2">
         <button type="button" (click)="downloadTemplate()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-border);background:white"><app-icon name="download" [size]="14" /> Descargar plantilla Excel base</button>
         <button type="button" (click)="addDirectory()" [disabled]="!selected().length" class="px-3 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-50" style="background:var(--gco-green)">Agregar seleccionados</button>
@@ -237,8 +233,7 @@ export class EfPeopleSelectorComponent {
   valid = () => this.m.personas.filter((p) => p.valido)
   invalid = () => this.m.personas.filter((p) => !p.valido)
 
-  setDirectoryPeople(event: Event) {
-    const values = Array.from((event.target as HTMLSelectElement).selectedOptions).map((option) => option.value)
+  setDirectoryPeopleValues(values: string[]) {
     this.selected.set(values)
   }
 
