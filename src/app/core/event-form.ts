@@ -143,6 +143,17 @@ export interface PersonRow {
   correo: string
   valido: boolean
   error: string
+  area?: string
+  cargo?: string
+}
+
+export interface ApprovalGroup {
+  id: string
+  nombre: string
+  correosAprobadores: string[]
+  correoAprobador?: string // compatibilidad con versiones anteriores
+  instrucciones: string
+  personasCorreos: string[]
 }
 
 /* ---- Modelo completo del formulario ---- */
@@ -228,6 +239,7 @@ export interface EventModel {
   correoAprobadorInvitados: string
   instruccionesAprobacionInvitados: string
   personasAprobacionCorreos: string[]
+  gruposAprobacionInvitados: ApprovalGroup[]
   requiereValidacionTactica: boolean
   segmentosTactica: string[]
   cargosTactica: string[]
@@ -253,7 +265,6 @@ export interface EventModel {
   grabacion: boolean
   controlAsistencia: boolean
   metodoAsistencia: string
-  encuestaSatisfaccion: boolean
   // Paso 7
   speaker: string
   speakerCargo: string
@@ -265,7 +276,6 @@ export interface EventModel {
   asunto: string
   cuerpo: string
   instrucciones: string
-  citacionModo: string
   organizador: string
   crearTeams: boolean
   recordatorios: boolean
@@ -382,6 +392,7 @@ export function emptyEventModel(id: string, periodo: Period, user: User): EventM
     correoAprobadorInvitados: "",
     instruccionesAprobacionInvitados: "Validar disponibilidad y autorizar asistencia.",
     personasAprobacionCorreos: [],
+    gruposAprobacionInvitados: [],
     requiereValidacionTactica: false,
     segmentosTactica: [],
     cargosTactica: [],
@@ -406,7 +417,6 @@ export function emptyEventModel(id: string, periodo: Period, user: User): EventM
     grabacion: false,
     controlAsistencia: true,
     metodoAsistencia: "Manual",
-    encuestaSatisfaccion: true,
     speaker: "",
     speakerCargo: "",
     requierePieza: false,
@@ -417,7 +427,6 @@ export function emptyEventModel(id: string, periodo: Period, user: User): EventM
     asunto: "",
     cuerpo: "",
     instrucciones: "",
-    citacionModo: "automatica",
     organizador: user.nombre,
     crearTeams: false,
     recordatorios: true,
@@ -548,7 +557,7 @@ export function horasPersona(m: EventModel): number {
   return Math.round(totalDuration(m) * targetPopulation(m) * 100) / 100
 }
 
-/** % de la capacidad mensual (20 h) por persona que consume el evento. */
+/** % de la capacidad mensual derivada del parámetro anual vigente que consume el evento. */
 export function saturacionPct(m: EventModel): number {
   return Math.round((totalDuration(m) / CAPACIDAD_MENSUAL_HORAS) * 100)
 }
@@ -591,14 +600,17 @@ export function validateStep(step: number, m: EventModel): Errors {
   }
   if (step === 2) {
     if (m.requiereCupos && !m.cuposTotales) e.cuposTotales = "Indica la cantidad de cupos"
-    if (!m.requiereInscripcion && m.requiereAprobacionInvitados && !(m.correoAprobadorInvitados || "").includes("@")) e.correoAprobadorInvitados = "Ingresa un correo válido"
-    if (!m.requiereInscripcion && m.requiereAprobacionInvitados && !(m.personasAprobacionCorreos || []).length) e.personasAprobacionCorreos = "Selecciona al menos una persona"
   }
-  if (step === 3) {
-    if (!m.modalidad) e.modalidad = "Selecciona la modalidad"
+  if (step === 3 && !m.requiereInscripcion) {
     if (!m.scopes.length) e.scopes = "Selecciona el público"
+    if (m.requiereAprobacionInvitados) {
+      const groups = m.gruposAprobacionInvitados || []
+      if (!groups.length) e.gruposAprobacionInvitados = "Crea al menos un grupo de aprobación"
+      if (groups.some((g) => !((g.correosAprobadores || (g.correoAprobador ? [g.correoAprobador] : [])).length) || !g.personasCorreos.length)) e.gruposAprobacionInvitados = "Completa los aprobadores y las personas de cada grupo"
+    }
   }
   if (step === 4) {
+    if (!m.modalidad) e.modalidad = "Selecciona la modalidad"
     if (!m.sesiones.length) e.sesiones = "Agrega la programación"
     m.sesiones.forEach((s, i) => {
       if (!s.fecha) e[`s_${i}_fecha`] = "Fecha requerida"
@@ -614,6 +626,7 @@ export function validateStep(step: number, m: EventModel): Errors {
 export function missingForSend(m: EventModel): { step: number; label: string }[] {
   const out: { step: number; label: string }[] = []
   for (let s = 1; s <= 4; s++) {
+    if (s === 3 && m.requiereInscripcion) continue
     const errs = validateStep(s, m)
     Object.values(errs).forEach((msg) => out.push({ step: s, label: msg }))
   }

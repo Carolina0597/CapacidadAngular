@@ -101,6 +101,47 @@ export class EfSelectInputComponent {
   opts = () => this.options.map((o) => (typeof o === 'string' ? { value: o, label: o } : o))
 }
 
+
+/* ---- Lista desplegable con selección múltiple ---- */
+@Component({
+  selector: 'ef-multi-select-dropdown',
+  standalone: true,
+  imports: [CommonModule, IconComponent],
+  template: `
+    <div class="relative">
+      <button type="button" class="in fx w-full flex items-center justify-between gap-3 text-left" (click)="open = !open" [attr.aria-expanded]="open">
+        <span class="truncate" [style.color]="values.length ? 'var(--gco-text)' : 'var(--gco-text-3)'">{{ summary() }}</span>
+        <app-icon name="chevron-down" [size]="16" [style.transform]="open ? 'rotate(180deg)' : 'none'" style="transition:transform .15s" />
+      </button>
+      <div *ngIf="open" class="absolute z-50 left-0 right-0 mt-1 rounded-xl border bg-white p-2" style="box-shadow:var(--gco-sh-pop);max-height:260px;overflow:auto">
+        <label *ngFor="let o of normalized()" class="flex items-start gap-2 rounded-lg px-2.5 py-2 text-sm cursor-pointer hover:bg-slate-50">
+          <input type="checkbox" class="mt-0.5" [checked]="values.includes(o.value)" (change)="toggle(o.value)" />
+          <span class="min-w-0"><b class="block">{{ o.label }}</b><span *ngIf="o.description" class="block text-[11px]" style="color:var(--gco-text-3)">{{ o.description }}</span></span>
+        </label>
+        <div class="sticky bottom-0 bg-white pt-2 border-t mt-1 flex justify-between items-center gap-2">
+          <button type="button" class="text-xs font-semibold px-2 py-1" (click)="clear()">Limpiar</button>
+          <button type="button" class="rounded-lg px-3 py-1.5 text-xs font-bold text-white" style="background:var(--gco-green)" (click)="open=false">Listo</button>
+        </div>
+      </div>
+      <div *ngIf="values.length" class="flex flex-wrap gap-1.5 mt-2">
+        <span *ngFor="let v of values" class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px]" style="background:var(--gco-green-soft);color:var(--gco-green-dark)">{{ labelFor(v) }}<button type="button" (click)="remove(v)" aria-label="Quitar">×</button></span>
+      </div>
+    </div>`,
+})
+export class EfMultiSelectDropdownComponent {
+  @Input() values: string[] = []
+  @Input() options: ({ value: string; label: string; description?: string } | string)[] = []
+  @Input() placeholder = 'Selecciona una o varias opciones'
+  @Output() valuesChange = new EventEmitter<string[]>()
+  open = false
+  normalized = () => this.options.map(o => typeof o === 'string' ? ({value:o,label:o}) : o)
+  labelFor(v: string) { return this.normalized().find(o => o.value === v)?.label || v }
+  summary() { if (!this.values.length) return this.placeholder; if (this.values.length === 1) return this.labelFor(this.values[0]); return `${this.values.length} opciones seleccionadas` }
+  toggle(v: string) { this.valuesChange.emit(this.values.includes(v) ? this.values.filter(x => x !== v) : [...this.values, v]) }
+  remove(v: string) { this.valuesChange.emit(this.values.filter(x => x !== v)) }
+  clear() { this.valuesChange.emit([]) }
+}
+
 /* ---- Interruptor booleano ---- */
 @Component({
   selector: 'ef-toggle',
@@ -204,5 +245,5 @@ export class EfGroupTitleComponent {
 
 export const EF_FIELDS = [
   EfInfoComponent, EfFieldComponent, EfTextComponent, EfTextareaComponent, EfSelectInputComponent,
-  EfToggleComponent, EfRadioCardsComponent, EfChipSelectComponent, EfGridComponent, EfGroupTitleComponent,
+  EfToggleComponent, EfRadioCardsComponent, EfChipSelectComponent, EfMultiSelectDropdownComponent, EfGridComponent, EfGroupTitleComponent,
 ]

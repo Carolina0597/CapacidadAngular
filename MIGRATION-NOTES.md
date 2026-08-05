@@ -7,6 +7,10 @@ Migración del prototipo Next.js/React a **Angular 22** (standalone components +
 - **Node.js ≥ 22.22.3** (o 24.15+/26+). Angular 22 lo exige.
 - **npm** para instalar dependencias.
 
+> **Actualización (V17):** el package manager oficial ahora es **Bun**
+> (`bun install` / `bun run start` / `bun run build`) y el stack quedó alineado
+> (Tailwind v4, ng-icons, ECharts, MSAL, SignalR, Clarity…). Ver `NOTAS-STACK.md`.
+
 ## Puesta en marcha
 
 ```bash

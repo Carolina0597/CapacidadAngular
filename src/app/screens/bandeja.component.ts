@@ -10,14 +10,14 @@ import { GcoStore } from '../core/store'
 export interface BandejaTab { key: string; label: string; match?: (e: GcoEvent) => boolean }
 
 const NEXT_ACTION: Partial<Record<EventStatus, string>> = {
-  borrador: 'Continuar y enviar', en_revision: 'For+ debe tomar una decisión', devuelto: 'Ver observaciones y ajustar', rechazado: 'Ver observaciones', aprobado: 'Publicar o preparar citación', publicado: 'Gestionar publicación', inscripciones_abiertas: 'Gestionar inscripciones', inscripciones_cerradas: 'Gestionar participantes', citado: 'Esperar ejecución', pendiente_cierre: 'Registrar cierre', cerrado: 'Consultar cierre', reprogramado: 'Confirmar nueva fecha', cancelado: 'Consultar motivo',
+  borrador: 'Continuar y enviar', en_revision: 'For+ debe tomar una decisión', devuelto: 'Ver observaciones y ajustar', rechazado: 'Ver observaciones', aprobado: 'Publicar o gestionar participantes', publicado: 'Gestionar publicación', inscripciones_abiertas: 'Gestionar inscripciones', inscripciones_cerradas: 'Gestionar participantes', citado: 'Esperar ejecución', pendiente_cierre: 'Registrar cierre', cerrado: 'Consultar cierre', reprogramado: 'Confirmar nueva fecha', cancelado: 'Consultar motivo',
 }
 
 @Component({
   selector: 'app-export-button',
   standalone: true,
   imports: [IconComponent],
-  template: `<button type="button" class="fx inline-flex items-center gap-2 rounded-[10px] px-3.5 py-2.5 text-sm font-semibold" style="background:var(--gco-surface);border:1px solid var(--gco-border-strong);color:var(--gco-text)"><app-icon name="download" [size]="15"></app-icon>Exportar</button>`,
+  template: `<button type="button" class="fx inline-flex items-center gap-2 rounded-[10px] px-3.5 py-2.5 text-sm font-semibold" style="background:var(--gco-surface);border:1px solid var(--gco-border-strong);color:var(--gco-text)"><app-icon name="download" [size]="15"></app-icon>Exportar Excel</button>`,
 })
 export class ExportButtonComponent {}
 

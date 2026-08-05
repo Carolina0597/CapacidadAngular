@@ -5,7 +5,7 @@ import { filter } from 'rxjs/operators'
 import { IconComponent } from '../ui/icon.component'
 import { ModalComponent } from '../ui/ui'
 import { NotifDrawerComponent } from './notif-drawer.component'
-import { PERIODOS, Role, ROLE_LABEL, USERS, type Role as RoleType } from '../core/domain'
+import { Role, ROLE_LABEL, USERS, type Role as RoleType } from '../core/domain'
 import { GcoStore, sel } from '../core/store'
 import { canCreateEvent, CREATE_EVENT, navForRole, REAL_SCREENS, routeByHref } from '../core/routes'
 
@@ -56,27 +56,16 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
             <span class="lg:hidden font-extrabold" style="font-size:15px"><span style="color:var(--gco-navy)">siste</span><span style="color:var(--gco-green)">crédito</span></span>
             <div class="flex-1"></div>
 
-            <!-- Periodo -->
-            <div class="relative" data-menu>
-              <button type="button" (click)="perOpen.set(!perOpen())" class="fx hidden sm:inline-flex items-center gap-2 rounded-[10px] px-3 py-2 text-[13px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text)">
-                <app-icon name="calendar-days" [size]="15" style="color:var(--gco-green-dark)"></app-icon>{{ periodo() }}<app-icon name="chevron-down" [size]="14" style="color:var(--gco-text-3)"></app-icon>
+            <div class="relative hidden md:block" data-menu>
+              <button type="button" (click)="roleOpen.set(!roleOpen())" class="inline-flex items-center gap-2 px-3 py-2 rounded-[10px] text-[12px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text-2)">
+                <app-icon name="shield-check" [size]="15" style="color:var(--gco-green-dark)"></app-icon>
+                Ver como: {{ roleLabel[role()] }}
+                <app-icon name="chevron-down" [size]="13"></app-icon>
               </button>
-              <div *ngIf="perOpen()" class="absolute right-0 mt-1.5 w-44 py-1.5 pop" style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-pop);z-index:40">
-                <button *ngFor="let p of periodos" type="button" (click)="setPeriodo(p)" class="fx w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[color:var(--gco-surface-2)]" style="color:var(--gco-text)">{{ p }}<app-icon *ngIf="p === periodo()" name="check" [size]="14" style="color:var(--gco-green-dark)"></app-icon></button>
-              </div>
-            </div>
-
-            <!-- Rol -->
-            <div class="relative" data-menu>
-              <button type="button" (click)="roleOpen.set(!roleOpen())" class="fx inline-flex items-center gap-2 rounded-[10px] px-3 py-2 text-[13px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text)">
-                <app-icon name="user-cog" [size]="15" style="color:var(--gco-navy)"></app-icon><span class="hidden sm:inline">{{ roleLabel[role()] }}</span><app-icon name="chevron-down" [size]="14" style="color:var(--gco-text-3)"></app-icon>
-              </button>
-              <div *ngIf="roleOpen()" class="absolute right-0 mt-1.5 w-56 py-1.5 pop" style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-pop);z-index:40">
-                <div class="px-3 py-1 text-[11px] font-semibold uppercase" style="color:var(--gco-text-3)">Elige cómo quieres entrar</div>
-                <div class="px-3 pb-1 text-[10px]" style="color:var(--gco-text-3)">Tu vista personal de colaborador y los roles adicionales asignados.</div>
-                <button *ngFor="let r of user().roles" type="button" (click)="changeRole(r)" class="fx w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[color:var(--gco-surface-2)]" style="color:var(--gco-text)">
-                  <span><span class="block">{{ roleLabel[r] }}</span><span class="block text-[10px]" style="color:var(--gco-text-3)">{{ r === RoleEnum.Colaborador ? 'Mi experiencia personal' : 'Rol adicional · ' + user().area }}</span></span>
-                  <app-icon *ngIf="r === role()" name="check" [size]="14" style="color:var(--gco-green-dark)"></app-icon>
+              <div *ngIf="roleOpen()" class="absolute right-0 mt-1.5 w-64 py-2 pop" style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-pop);z-index:45">
+                <div class="px-3 pb-2 text-[11px]" style="color:var(--gco-text-3)">Selecciona una vista habilitada para tu usuario</div>
+                <button *ngFor="let r of user().roles" type="button" (click)="changeRole(r)" class="fx w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[color:var(--gco-surface-2)]" [style.color]="r === role() ? 'var(--gco-green-dark)' : 'var(--gco-text)'">
+                  <span>{{ roleLabel[r] }}</span><app-icon *ngIf="r === role()" name="check" [size]="14"></app-icon>
                 </button>
               </div>
             </div>
@@ -119,44 +108,44 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
 
     <!-- Sidebar template -->
     <ng-template #sidebar>
-      <div class="flex flex-col h-full" style="background:var(--gco-navy)">
-        <div class="px-5 pt-6 pb-5">
-          <div class="font-extrabold leading-none" style="font-size:21px;letter-spacing:-0.01em"><span class="text-white">siste</span><span style="color:var(--gco-green)">crédito</span></div>
-          <div class="mt-3 flex items-baseline gap-2"><span class="font-extrabold leading-none" style="color:var(--gco-green);font-size:17px">For+</span><span class="text-[11px] leading-tight" style="color:var(--gco-navy-muted)">Formación<br />que transforma</span></div>
-        </div>
-        <div *ngIf="canCreate()" class="px-3 pb-3">
-          <a [routerLink]="createEvent.href" class="fx w-full flex items-center justify-center gap-2 rounded-[10px] px-3 py-2.5 text-[13.5px] font-bold text-white" style="background:var(--gco-green)">
-            <app-icon name="calendar-plus" [size]="17" [strokeWidth]="2.2"></app-icon>{{ createEvent.label }}
+      <div class="flex flex-col h-full peopleops-sidebar">
+        <div class="px-6 py-7 peopleops-brand">people<span>♟</span>ps</div>
+        <nav class="flex-1 overflow-y-auto nsc px-3 pb-4">
+          <div class="px-3 mb-3 text-[11px] font-semibold uppercase tracking-[.12em] peopleops-muted">Menú</div>
+
+          <a routerLink="/capacidad" class="peopleops-menu-btn" [class.peopleops-active]="activeKey() === 'miCapacidad'">
+            <app-icon name="home" [size]="18"></app-icon><span>Mi perfil</span>
           </a>
-        </div>
-        <nav class="flex-1 overflow-y-auto nsc px-3 pb-4 space-y-4">
-          <div *ngFor="let g of groups()">
-            <div class="px-3 mb-1.5 text-[10px] font-bold uppercase" style="color:var(--gco-navy-muted);letter-spacing:0.08em">{{ g.group }}</div>
-            <div class="space-y-1">
-              <a *ngFor="let item of g.items" [routerLink]="item.href"
-                class="fx group w-full flex items-center gap-3 rounded-[10px] pl-3 pr-2.5 py-2.5 text-[13.5px] font-medium transition-colors"
-                [ngStyle]="item.key === activeKey() ? { background: 'var(--gco-green)', color: '#fff', fontWeight: 600 } : { color: 'var(--gco-navy-text)' }"
-                [class.hover:bg-white]="item.key !== activeKey()">
-                <app-icon [name]="item.icon" [size]="17" [strokeWidth]="item.key === activeKey() ? 2.4 : 1.9" [style.color]="item.key === activeKey() ? '#fff' : 'var(--gco-navy-muted)'"></app-icon>
-                <span class="truncate">{{ item.label }}</span>
-                <span *ngIf="!realScreens.includes(item.key)" class="ml-auto text-[8.5px] font-bold px-1.5 py-0.5 rounded-full tracking-wide" [style.background]="item.key === activeKey() ? 'rgba(255,255,255,.22)' : 'rgba(255,255,255,.07)'" [style.color]="item.key === activeKey() ? '#fff' : 'var(--gco-navy-muted)'">PRONTO</span>
-              </a>
-            </div>
+
+          <button type="button" (click)="radarOpen.set(!radarOpen())" class="peopleops-menu-btn">
+            <app-icon name="target" [size]="18"></app-icon>
+            <span class="flex-1 text-left">Radar de Competencias</span>
+            <app-icon [name]="radarOpen() ? 'chevron-up' : 'chevron-down'" [size]="15"></app-icon>
+          </button>
+          <div *ngIf="radarOpen()" class="peopleops-submenu">
+            <span>Gestión de Encuestas</span><span>Seguimiento</span><span>Histórico mis talentos</span><span>Diagnóstico mis talentos</span><span>Plan de desarrollo individual</span><span>Asignaciones por encuesta</span><span>Mis encuestas asignadas</span>
           </div>
+
+          <button type="button" (click)="gcoOpen.set(!gcoOpen())" class="peopleops-menu-btn mt-2" [class.peopleops-active]="gcoOpen()">
+            <app-icon name="gauge" [size]="18"></app-icon>
+            <span class="flex-1 text-left">Gestión de Capacidad Organizacional</span>
+            <app-icon [name]="gcoOpen() ? 'chevron-up' : 'chevron-down'" [size]="15"></app-icon>
+          </button>
+          <div *ngIf="gcoOpen()" class="peopleops-submenu">
+            <a *ngIf="canCreate()" [routerLink]="createEvent.href" [class.active]="activeKey() === 'crear'"><app-icon name="calendar-plus" [size]="14"></app-icon>{{ createEvent.label }}</a>
+            <ng-container *ngFor="let g of groups()">
+              <a *ngFor="let item of g.items" [routerLink]="item.href" [class.active]="item.key === activeKey()"><app-icon [name]="item.icon" [size]="14"></app-icon>{{ item.label }}</a>
+            </ng-container>
+          </div>
+
         </nav>
-        <div class="mt-auto px-4 pb-5 pt-2">
-          <div class="w-full overflow-hidden rounded-[14px] mb-3" style="border:1px solid var(--gco-navy-line)">
-            <img src="/gco/rocket.png" alt="" aria-hidden="true" class="block w-full select-none pointer-events-none" />
-          </div>
-          <p class="text-[12px] leading-snug font-medium px-1" style="color:var(--gco-navy-text)">Impulsamos el desarrollo que mueve a <span class="font-bold text-white">Siste<span style="color:var(--gco-green)">crédito</span></span></p>
-        </div>
+        <div class="px-6 py-6 text-white text-[26px] font-extrabold border-t border-white/20">sistecrédito</div>
       </div>
     </ng-template>`,
 })
 export class AppShellComponent implements OnInit {
   RoleEnum = Role
   roleLabel = ROLE_LABEL
-  periodos = PERIODOS
   createEvent = CREATE_EVENT
   realScreens = REAL_SCREENS
   bootFields = BOOT_FIELDS
@@ -169,6 +158,9 @@ export class AppShellComponent implements OnInit {
   roleOpen = signal(false)
   perOpen = signal(false)
   loginOpen = signal(false)
+  radarOpen = signal(true)
+  gcoOpen = signal(true)
+  administrationOpen = signal(true)
   private currentUrl = signal('/')
 
   constructor(private store: GcoStore, private router: Router) {}

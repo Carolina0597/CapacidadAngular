@@ -1,0 +1,11 @@
+# Plantilla para consumir el Design System privado de la compania (Flux).
+# Copiala como `.npmrc` en tu entorno con permisos y reemplaza el token/URL.
+#
+#   cp .npmrc.ejemplo .npmrc
+#
+# Registra el scope @sc-ingenieria contra el registro privado (Azure Artifacts / Nexus / Verdaccio):
+@sc-ingenieria:registry=https://TU-REGISTRO-PRIVADO/npm/registry/
+//TU-REGISTRO-PRIVADO/npm/registry/:_authToken=${NPM_TOKEN}
+
+# El resto de paquetes siguen resolviendo contra el registro publico:
+registry=https://registry.npmjs.org/

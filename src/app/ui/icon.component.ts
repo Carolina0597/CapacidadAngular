@@ -1,32 +1,26 @@
 import { Component, Input, computed, signal } from '@angular/core'
-import { DomSanitizer, SafeHtml } from '@angular/platform-browser'
-import * as lucide from 'lucide'
-
-/** Alias para nombres que cambiaron entre versiones de lucide. */
-const ALIAS: Record<string, string> = {
-  BarChart3: 'ChartColumn',
-  CircleCheckBig: 'CircleCheck',
-  Image: 'Image',
-}
-
-function toPascal(name: string): string {
-  if (!name) return ''
-  if (!name.includes('-') && /^[A-Z]/.test(name)) return name
-  return name
-    .split('-')
-    .map((p) => (p ? p[0].toUpperCase() + p.slice(1) : ''))
-    .join('')
-}
+import { NgIcon } from '@ng-icons/core'
+import { GCO_ICON_ALIASES } from './icons'
 
 /**
- * Renderiza un icono de Lucide como SVG inline. Reemplaza a lucide-react.
- * Uso: <app-icon name="calendar-days" [size]="16" [strokeWidth]="2" [style.color]="'#000'"/>
+ * Icono del sistema, ahora respaldado por **ng-icons** (`@ng-icons/core`) con el
+ * packset **Feather** (`@ng-icons/feather-icons`) como fuente primaria. Los iconos
+ * que Feather no provee se registran como SVG personalizados con la geometria
+ * original (ver `icons.ts`), de modo que NO se pierde ningun icono ni el diseno.
+ *
+ * La API publica es identica a la anterior, por lo que ningun call-site cambia:
+ *   <app-icon name="calendar-days" [size]="16" [strokeWidth]="2" [style.color]="'#000'"/>
+ *
+ * Los nombres se siguen pasando en kebab-case; internamente se traducen a la clave
+ * registrada en ng-icons mediante `GCO_ICON_ALIASES`. El color se hereda por
+ * `currentColor` desde el host (igual que antes).
  */
 @Component({
   selector: 'app-icon',
   standalone: true,
-  template: `<span class="app-icon" [style.display]="'inline-flex'" [innerHTML]="svg()"></span>`,
-  styles: [':host{display:inline-flex;line-height:0}'],
+  imports: [NgIcon],
+  template: `<ng-icon [name]="key()" [size]="sizePx()" [strokeWidth]="stroke()"></ng-icon>`,
+  styles: [':host{display:inline-flex;line-height:0}ng-icon{display:inline-flex;line-height:0}'],
 })
 export class IconComponent {
   private _name = signal('')
@@ -37,25 +31,13 @@ export class IconComponent {
   @Input() set size(v: number | string) { this._size.set(Number(v) || 18) }
   @Input() set strokeWidth(v: number | string) { this._stroke.set(Number(v) || 2) }
 
-  constructor(private sanitizer: DomSanitizer) {}
-
-  svg = computed<SafeHtml>(() => {
-    const pascal = toPascal(this._name())
-    const key = (lucide as any)[pascal] ? pascal : (lucide as any)[ALIAS[pascal]] ? ALIAS[pascal] : pascal
-    const node = (lucide as any)[key] as [string, Record<string, any>][] | undefined
-    const size = this._size()
-    const sw = this._stroke()
-    const children = Array.isArray(node)
-      ? node
-          .map(([tag, attrs]) => {
-            const a = Object.entries(attrs || {})
-              .map(([k, val]) => `${k}="${val}"`)
-              .join(' ')
-            return `<${tag} ${a} />`
-          })
-          .join('')
-      : ''
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${sw}" stroke-linecap="round" stroke-linejoin="round">${children}</svg>`
-    return this.sanitizer.bypassSecurityTrustHtml(svg)
+  /** kebab-case (o clave ya registrada) -> clave registrada en ng-icons. */
+  key = computed<string>(() => {
+    const n = this._name()
+    return GCO_ICON_ALIASES[n] ?? n
   })
+
+  /** ng-icons espera la medida como string con unidad. */
+  sizePx = computed<string>(() => `${this._size()}px`)
+  stroke = computed<number>(() => this._stroke())
 }

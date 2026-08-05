@@ -6,7 +6,7 @@ import {
   detectConflicts, hoursBetween, newSession, horasPersona, missingForSend, PRIORIDADES,
   saturacionPct, targetPopulation, totalDuration,
 } from '../core/event-form'
-import type { Errors, EventModel, FormSession, PersonRow } from '../core/event-form'
+import type { ApprovalGroup, Errors, EventModel, FormSession, PersonRow } from '../core/event-form'
 import { ChipComponent } from '../ui/ui'
 import { IconComponent } from '../ui/icon.component'
 import { EF_FIELDS } from './fields.component'
@@ -24,7 +24,7 @@ type Patch = Partial<EventModel>
         <ef-text [value]="m.nombre" (valueChange)="patch.emit({ nombre: $event })" placeholder="Ej. Taller de liderazgo" [error]="!!errors['nombre']" />
       </ef-field>
       <ef-field label="Áreas promotoras" [required]="true" [error]="errors['areaPrincipal']" hint="Selecciona una o varias áreas de la compañía.">
-        <ef-chip-select [values]="areaValues()" (valuesChange)="patch.emit({ areaPrincipal: $event[0] || '', areasAdicionales: $event.slice(1) })" [options]="areas" />
+        <ef-multi-select-dropdown [values]="areaValues()" [options]="areas" placeholder="Selecciona una o varias áreas" (valuesChange)="setAreasValues($event)" />
       </ef-field>
       <ef-grid>
         <ef-field label="Responsable del evento" [required]="true" [error]="errors['responsable']">
@@ -58,6 +58,7 @@ export class EfBasicInfoComponent {
   tipoOptions = Object.entries(ACT).map(([value, [label, p]]) => ({ value, label, desc: `Prioridad automática: ${p}` }))
   areaValues = () => [this.m.areaPrincipal, ...this.m.areasAdicionales].filter(Boolean)
   prioridades = PRIORIDADES
+  setAreasValues(values: string[]) { this.patch.emit({areaPrincipal:values[0]||'',areasAdicionales:values.slice(1)}) }
   setTipo(v: string) {
     const suggested = v ? (ACT as any)[v][1] : ''
     this.patch.emit({ tipo: v as any, tipoOtro: v === 'otras' ? this.m.tipoOtro : '', prioridad: v === 'otras' ? this.m.prioridad : suggested })
@@ -68,12 +69,9 @@ export class EfBasicInfoComponent {
 @Component({
   selector: 'ef-audience',
   standalone: true,
-  imports: [CommonModule, ...EF_FIELDS, EfPeopleSelectorRef()],
+  imports: [CommonModule, FormsModule, ...EF_FIELDS, EfPeopleSelectorRef()],
   template: `
     <div class="space-y-5">
-      <ef-field label="Modalidad" [required]="true" [error]="errors['modalidad']">
-        <ef-radio-cards [value]="m.modalidad" (valueChange)="setModalidad($event)" [options]="modalidadOpts" [cols]="3" />
-      </ef-field>
       <ef-field label="Público" [required]="true" [error]="errors['scopes']" hint="Define a quiénes se invitará.">
         <ef-radio-cards [value]="m.scopes[0] || ''" (valueChange)="setScope($event)" [options]="scopeOpts" [cols]="2" />
       </ef-field>
@@ -85,29 +83,50 @@ export class EfBasicInfoComponent {
       </ef-field>
       <ef-people-selector *ngIf="m.scopes.includes('personas')" [m]="m" (patch)="patch.emit($event)" />
       <div *ngIf="!m.requiereInscripcion && validPeople().length > 0" class="rounded-xl p-4 space-y-4" style="background:var(--gco-blue-soft);border:1px solid var(--gco-border)">
-        <div><b class="text-sm">Permisos para invitados definidos</b><p class="text-xs mt-1">Como el evento no requiere inscripción, aquí aparecen las personas seleccionadas en Público. Puedes agruparlas por área o cargo y enviar cada grupo al líder o aprobador que corresponda. Los correos se enviarán después de que For+ apruebe el evento.</p></div>
-        <ef-field label="¿Requieres aprobación para algunas de estas personas?"><ef-radio-cards [value]="m.requiereAprobacionInvitados ? 'si' : 'no'" (valueChange)="patch.emit({ requiereAprobacionInvitados: $event === 'si' })" [options]="siNo" /></ef-field>
-        <ng-container *ngIf="m.requiereAprobacionInvitados">
+        <div>
+          <b class="text-sm">Permisos para invitados definidos</b>
+          <p class="text-xs mt-1">Agrupa a las personas seleccionadas por área o cargo y asigna cada grupo al líder o aprobador correspondiente. Las solicitudes se enviarán únicamente después de que For+ apruebe el evento.</p>
+        </div>
+        <div class="rounded-lg bg-white border p-3 text-xs flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div><b>Configura los grupos que requieren aprobación</b><div class="mt-1" style="color:var(--gco-text-3)">Selecciona personas, asígnalas a un líder o aprobador y crea tantos grupos como necesites. Si nadie requiere aprobación, puedes continuar sin crear grupos.</div></div>
+          <span class="rounded-full px-3 py-1 font-bold" style="background:var(--gco-green-soft);color:var(--gco-green-dark)">{{ groups().length }} grupo(s) configurado(s)</span>
+        </div>
+        <ng-container>
           <div class="grid sm:grid-cols-2 gap-3">
             <ef-field label="Filtrar por área"><select class="in" [(ngModel)]="approvalArea"><option value="todas">Todas</option><option *ngFor="let a of approvalAreas()" [value]="a">{{ a }}</option></select></ef-field>
             <ef-field label="Filtrar por cargo"><select class="in" [(ngModel)]="approvalCargo"><option value="todos">Todos</option><option *ngFor="let c of approvalCargos()" [value]="c">{{ c }}</option></select></ef-field>
           </div>
-          <ef-field label="Selecciona las personas del grupo">
-            <div class="grid sm:grid-cols-2 gap-2">
-              <label *ngFor="let p of filteredPeople()" class="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm">
-                <input type="checkbox" [checked]="(m.personasAprobacionCorreos || []).includes(p.correo)" (change)="toggleApproval(p.correo, $any($event.target).checked)" />
-                <span><b>{{ p.nombre }}</b><span class="block text-xs">{{ p.cargo || 'Cargo no informado' }} · {{ p.area || 'Área no informada' }}</span></span>
+          <div class="flex flex-wrap gap-2">
+            <button type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-white border" (click)="selectFiltered(true)">Seleccionar filtrados</button>
+            <button type="button" class="px-3 py-2 rounded-lg text-xs font-bold bg-white border" (click)="selectFiltered(false)">Quitar selección</button>
+          </div>
+          <ef-field label="Personas del nuevo grupo" [error]="errors['gruposAprobacionInvitados']">
+            <div class="grid sm:grid-cols-2 gap-2 max-h-64 overflow-auto pr-1">
+              <label *ngFor="let p of filteredPeople()" class="flex items-center gap-2 rounded-lg border bg-white p-2 text-sm" [style.opacity]="isAssigned(p.correo) && !draftPeople.includes(p.correo) ? .55 : 1">
+                <input type="checkbox" [disabled]="isAssigned(p.correo) && !draftPeople.includes(p.correo)" [checked]="draftPeople.includes(p.correo)" (change)="toggleDraftPerson(p.correo, $any($event.target).checked)" />
+                <span><b>{{ p.nombre }}</b><span class="block text-xs">{{ p.cargo || 'Cargo no informado' }} · {{ p.area || 'Área no informada' }}</span><span *ngIf="isAssigned(p.correo) && !draftPeople.includes(p.correo)" class="block text-[10px]" style="color:var(--gco-text-3)">Ya pertenece a otro grupo</span></span>
               </label>
             </div>
           </ef-field>
           <div class="grid sm:grid-cols-2 gap-3">
-            <ef-field label="Correo del líder o aprobador" [error]="errors['correoAprobadorInvitados']"><ef-text [value]="m.correoAprobadorInvitados" (valueChange)="patch.emit({ correoAprobadorInvitados: $event })" placeholder="aprobador@sistecredito.com" /></ef-field>
-            <ef-field label="Nombre del grupo"><ef-text [value]="groupName" (valueChange)="groupName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
+            <ef-field label="Líderes o aprobadores del Directorio Activo">
+              <ef-multi-select-dropdown [values]="draftApprovers" [options]="approverOptions" placeholder="Selecciona uno o varios aprobadores" (valuesChange)="draftApprovers=$event" />
+            </ef-field>
+            <ef-field label="Nombre del grupo"><ef-text [value]="draftName" (valueChange)="draftName=$event" placeholder="Ej. Operaciones - turno mañana" /></ef-field>
           </div>
-          <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="m.instruccionesAprobacionInvitados" (valueChange)="patch.emit({ instruccionesAprobacionInvitados: $event })" /></ef-field>
-          <button type="button" class="px-3 py-2 rounded-lg text-sm font-bold bg-white border" (click)="addApprovalGroup()">+ Agregar grupo de aprobación</button>
-          <div *ngIf="approvalGroups.length" class="space-y-2">
-            <div *ngFor="let g of approvalGroups; let i=index" class="rounded-lg bg-white border p-3 text-xs flex justify-between gap-3"><div><b>{{ g.name }}</b><div class="mt-1">{{ g.count }} persona(s) · {{ g.email }}</div></div><button type="button" (click)="approvalGroups.splice(i,1)">Eliminar</button></div>
+          <ef-field label="Instrucciones para la aprobación"><ef-textarea [value]="draftInstructions" (valueChange)="draftInstructions=$event" placeholder="Ej. Validar disponibilidad y autorizar asistencia." /></ef-field>
+          <div class="flex gap-2">
+            <button type="button" class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)" (click)="saveGroup()">{{ editingId ? 'Guardar cambios' : '+ Agregar grupo de aprobación' }}</button>
+            <button *ngIf="editingId" type="button" class="px-3 py-2 rounded-lg text-sm font-bold bg-white border" (click)="cancelEdit()">Cancelar edición</button>
+          </div>
+          <div *ngIf="groups().length" class="space-y-2">
+            <div *ngFor="let g of groups()" class="rounded-lg bg-white border p-3 text-xs">
+              <div class="flex justify-between gap-3">
+                <div><b>{{ g.nombre }}</b><div class="mt-1">{{ g.personasCorreos.length }} persona(s) · {{ groupApprovers(g).length }} aprobador(es)</div><div class="mt-1" style="color:var(--gco-text-3)">{{ groupApprovers(g).join(' · ') }}</div><div class="mt-1" style="color:var(--gco-text-3)">{{ g.instrucciones }}</div></div>
+                <div class="flex gap-2"><button type="button" class="font-bold" (click)="editGroup(g)">Editar</button><button type="button" class="font-bold" style="color:var(--gco-red)" (click)="deleteGroup(g.id)">Eliminar</button></div>
+              </div>
+              <div class="mt-2 flex flex-wrap gap-1"><span *ngFor="let correo of g.personasCorreos" class="rounded-full px-2 py-1" style="background:var(--gco-surface-2)">{{ personName(correo) }}</span></div>
+            </div>
           </div>
         </ng-container>
       </div>
@@ -120,34 +139,58 @@ export class EfAudienceComponent {
   @Output() patch = new EventEmitter<Patch>()
   areas = AREAS
   cargos = CARGOS_DIRECTORIO
-  modalidadOpts = ['Presencial', 'Virtual', 'Híbrida'].map((x) => ({ value: x, label: x }))
   scopeOpts = [
     { value: 'todo', label: 'Todo Sistecrédito' },
     { value: 'areas', label: 'Áreas específicas' },
     { value: 'personas', label: 'Personas específicas' },
     { value: 'cargos', label: 'Cargos' },
   ]
+  approverDirectory = Object.values(USERS).filter((u:any) => u.roles?.includes('lider') || u.permisos?.includes('Responder aprobaciones'))
+  approverOptions = this.approverDirectory.map((u:any)=>({ value:u.correo, label:u.nombre, description:`${u.cargo} · ${u.correo}` }))
   approvalArea = 'todas'
   approvalCargo = 'todos'
-  groupName = ''
-  approvalGroups: {name:string; count:number; email:string}[] = []
+  draftName = ''
+  draftApprovers: string[] = []
+  draftInstructions = 'Validar disponibilidad y autorizar asistencia.'
+  draftPeople: string[] = []
+  editingId = ''
+  groups = () => this.m.gruposAprobacionInvitados || []
   validPeople = () => this.m.personas.filter((p) => p.valido)
   approvalAreas = () => [...new Set(this.validPeople().map((p:any) => p.area).filter(Boolean))].sort()
   approvalCargos = () => [...new Set(this.validPeople().map((p:any) => p.cargo).filter(Boolean))].sort()
   filteredPeople = () => this.validPeople().filter((p:any) => (this.approvalArea === 'todas' || p.area === this.approvalArea) && (this.approvalCargo === 'todos' || p.cargo === this.approvalCargo))
-  addApprovalGroup() {
-    const count = (this.m.personasAprobacionCorreos || []).length
-    if (!count || !this.m.correoAprobadorInvitados) return
-    this.approvalGroups.push({ name: this.groupName || `Grupo ${this.approvalGroups.length + 1}`, count, email: this.m.correoAprobadorInvitados })
-    this.groupName = ''
+  assignedEmails = () => new Set(this.groups().flatMap((g) => g.personasCorreos))
+  isAssigned = (correo: string) => this.assignedEmails().has(correo)
+  personName(correo: string) { return this.validPeople().find((p) => p.correo === correo)?.nombre || correo }
+  setRequiresApproval(v: string) {
+    const enabled = v === 'si'
+    this.patch.emit({ requiereAprobacionInvitados: enabled, ...(enabled ? {} : { gruposAprobacionInvitados: [], personasAprobacionCorreos: [] }) })
+    if (!enabled) this.cancelEdit()
   }
-  toggleApproval(correo: string, checked: boolean) {
-    const cur = this.m.personasAprobacionCorreos || []
-    this.patch.emit({ personasAprobacionCorreos: checked ? [...cur, correo] : cur.filter((x) => x !== correo) })
+  toggleDraftPerson(correo: string, checked: boolean) {
+    this.draftPeople = checked ? [...new Set([...this.draftPeople, correo])] : this.draftPeople.filter((x) => x !== correo)
   }
-  setModalidad(v: string) {
-    this.patch.emit({ modalidad: v, sesiones: this.m.sesiones.map((s) => ({ ...s, modalidad: v })) })
+  selectFiltered(checked: boolean) {
+    const available = this.filteredPeople().filter((p) => !this.isAssigned(p.correo) || this.draftPeople.includes(p.correo)).map((p) => p.correo)
+    this.draftPeople = checked ? [...new Set([...this.draftPeople, ...available])] : this.draftPeople.filter((x) => !available.includes(x))
   }
+  saveGroup() {
+    if (!this.draftPeople.length || !this.draftApprovers.length) return
+    const group: ApprovalGroup = { id: this.editingId || `GRP-${Date.now()}`, nombre: this.draftName.trim() || `Grupo ${this.groups().length + 1}`, correosAprobadores: [...this.draftApprovers], correoAprobador: this.draftApprovers[0], instrucciones: this.draftInstructions.trim() || 'Validar disponibilidad y autorizar asistencia.', personasCorreos: [...this.draftPeople] }
+    const next = this.editingId ? this.groups().map((g) => g.id === this.editingId ? group : g) : [...this.groups(), group]
+    this.patch.emit({ gruposAprobacionInvitados: next, personasAprobacionCorreos: [...new Set(next.flatMap((g) => g.personasCorreos))], correoAprobadorInvitados: (next[0]?.correosAprobadores || (next[0]?.correoAprobador ? [next[0].correoAprobador] : []))[0] || '', instruccionesAprobacionInvitados: next[0]?.instrucciones || '' })
+    this.cancelEdit()
+  }
+  editGroup(g: ApprovalGroup) { this.editingId = g.id; this.draftName = g.nombre; this.draftApprovers = [...this.groupApprovers(g)]; this.draftInstructions = g.instrucciones; this.draftPeople = [...g.personasCorreos] }
+  deleteGroup(id: string) {
+    const next = this.groups().filter((g) => g.id !== id)
+    this.patch.emit({ gruposAprobacionInvitados: next, personasAprobacionCorreos: [...new Set(next.flatMap((g) => g.personasCorreos))] })
+    if (this.editingId === id) this.cancelEdit()
+  }
+  cancelEdit() { this.editingId = ''; this.draftName = ''; this.draftApprovers = []; this.draftInstructions = 'Validar disponibilidad y autorizar asistencia.'; this.draftPeople = [] }
+  setDraftApprovers(event: Event) { this.draftApprovers = Array.from((event.target as HTMLSelectElement).selectedOptions).map((o) => o.value) }
+  groupApprovers(g: ApprovalGroup) { return g.correosAprobadores || (g.correoAprobador ? [g.correoAprobador] : []) }
+  approverName(correo: string) { const u:any = Object.values(USERS).find((x:any) => x.correo === correo); return u ? `${u.nombre} · ${u.correo}` : correo }
   setScope(value: string) {
     this.patch.emit({ scopes: [value], convocatoria: value === 'todo' ? 'abierta' : 'directa', publicoAbierto: value === 'todo' })
   }
@@ -161,7 +204,7 @@ export class EfAudienceComponent {
   template: `
     <div class="rounded-xl p-4 space-y-4" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
       <div><div class="font-bold text-sm flex items-center gap-2"><app-icon name="user-plus" [size]="16" /> Seleccionar personas</div><p class="text-xs mt-1" style="color:var(--gco-text-3)">Puedes buscarlas en el Directorio Activo o adjuntar un Excel/CSV con los correos.</p></div>
-      <ef-field label="Directorio Activo"><ef-chip-select [values]="selected()" (valuesChange)="selected.set($event)" [options]="people" /></ef-field>
+      <ef-field label="Directorio Activo"><ef-multi-select-dropdown [values]="selected()" [options]="people" placeholder="Selecciona una o varias personas" (valuesChange)="setDirectoryPeopleValues($event)" /></ef-field>
       <div class="flex flex-wrap gap-2">
         <button type="button" (click)="downloadTemplate()" class="px-3 py-2 rounded-lg text-xs font-bold flex items-center gap-1" style="border:1px solid var(--gco-border);background:white"><app-icon name="download" [size]="14" /> Descargar plantilla Excel base</button>
         <button type="button" (click)="addDirectory()" [disabled]="!selected().length" class="px-3 py-2 rounded-lg text-xs font-bold text-white disabled:opacity-50" style="background:var(--gco-green)">Agregar seleccionados</button>
@@ -190,6 +233,10 @@ export class EfPeopleSelectorComponent {
   valid = () => this.m.personas.filter((p) => p.valido)
   invalid = () => this.m.personas.filter((p) => !p.valido)
 
+  setDirectoryPeopleValues(values: string[]) {
+    this.selected.set(values)
+  }
+
   downloadTemplate() {
     const xml = `<?xml version="1.0"?><Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet"><Worksheet ss:Name="Personas"><Table><Column ss:Width="260"/><Row><Cell><Data ss:Type="String">Correo</Data></Cell></Row><Row><Cell><Data ss:Type="String"></Data></Cell></Row></Table></Worksheet></Workbook>`
     const blob = new Blob([xml], { type: 'application/vnd.ms-excel;charset=utf-8' })
@@ -207,8 +254,16 @@ export class EfPeopleSelectorComponent {
   addDirectory() {
     const map = new Map<string, PersonRow>(this.m.personas.map((p) => [p.correo, p]))
     this.selected().forEach((nombre) => {
-      const correo = this.emailFor(nombre)
-      map.set(correo, { nombre, correo, valido: true, error: '' })
+      const user = Object.values(USERS).find((u) => u.nombre === nombre)
+      const correo = user?.correo || this.emailFor(nombre)
+      map.set(correo, {
+        nombre: user?.nombre || nombre,
+        correo,
+        valido: true,
+        error: '',
+        area: user?.area || '',
+        cargo: user?.cargo || ''
+      })
     })
     this.patch.emit({ personas: Array.from(map.values()) })
     this.selected.set([])
@@ -221,7 +276,7 @@ export class EfPeopleSelectorComponent {
       const correo = (parts.find((x) => x.includes('@')) || '').toLowerCase()
       const nombre = parts.find((x) => !x.includes('@')) || correo
       const valido = /^[^\s@]+@sistecredito\.com$/i.test(correo)
-      return { nombre, correo, valido, error: valido ? '' : 'Correo inválido o externo' }
+      const user = Object.values(USERS).find((u) => u.correo.toLowerCase() === correo); return { nombre: user?.nombre || nombre, correo, valido, error: valido ? '' : 'Correo inválido o externo', area: user?.area || '', cargo: user?.cargo || '' }
     })
     const map = new Map<string, PersonRow>(this.m.personas.map((p) => [p.correo, p]))
     rows.forEach((r) => map.set(r.correo || `${r.nombre}-${Date.now()}`, r))
@@ -229,7 +284,7 @@ export class EfPeopleSelectorComponent {
   }
   importFile(file: File) {
     if (file.name.toLowerCase().endsWith('.xlsx')) {
-      const sample = ['Laura Roldán', 'Mario Franco', 'Sandra Roldán'].map((nombre) => ({ nombre, correo: this.emailFor(nombre), valido: true, error: '' }))
+      const sample = ['Laura Roldán', 'Mario Franco', 'Sandra Roldán'].map((nombre) => { const user = Object.values(USERS).find((u) => u.nombre === nombre); return { nombre, correo: this.emailFor(nombre), valido: true, error: '', area: user?.area || '', cargo: user?.cargo || '' } })
       const map = new Map<string, PersonRow>(this.m.personas.map((p) => [p.correo, p]))
       sample.forEach((p) => map.set(p.correo, p))
       this.patch.emit({ personas: Array.from(map.values()) })
@@ -263,10 +318,13 @@ function EfPeopleSelectorRef() {
 @Component({
   selector: 'ef-schedule',
   standalone: true,
-  imports: [CommonModule, IconComponent, ...EF_FIELDS],
+  imports: [CommonModule, FormsModule, IconComponent, ...EF_FIELDS],
   template: `
     <div class="space-y-5">
-      <ef-field label="¿El espacio requiere varias sesiones?">
+      <ef-field label="Modalidad" [required]="true" [error]="errors['modalidad']">
+        <ef-radio-cards [value]="m.modalidad" (valueChange)="setModalidad($event)" [options]="modalidadOpts" [cols]="3" />
+      </ef-field>
+      <ef-field label="¿El espacio requiere varias sesiones?" hint="Selecciona Sí para habilitar automáticamente una segunda sesión y agregar todas las que necesites.">
         <ef-radio-cards [value]="multi() ? 'si' : 'no'" (valueChange)="setMulti($event)" [options]="noSi" />
       </ef-field>
       <div class="space-y-3">
@@ -300,11 +358,18 @@ export class EfScheduleComponent {
   @Output() patch = new EventEmitter<Patch>()
   hoursBetween = hoursBetween
   noSi = [{ value: 'no', label: 'No' }, { value: 'si', label: 'Sí' }]
+  modalidadOpts = ['Presencial', 'Virtual', 'Híbrida'].map((x) => ({ value: x, label: x }))
   multi = () => this.m.estructura !== 'sesion_unica'
+  setModalidad(v: string) { this.patch.emit({ modalidad: v, sesiones: this.m.sesiones.map((s) => ({ ...s, modalidad: v })) }) }
   conflicts = () => detectConflicts(this.m)
   hasScheduled = () => this.m.sesiones.some((s) => s.fecha && s.ini && s.fin)
   setMulti(v: string) {
-    this.patch.emit({ estructura: v === 'si' ? 'programa_secuencial' : 'sesion_unica', sesiones: v === 'si' ? this.m.sesiones : [this.m.sesiones[0] || newSession(1)] })
+    const wantsMultiple = v === 'si'
+    const current = this.m.sesiones.length ? this.m.sesiones : [newSession(1)]
+    const sessions = wantsMultiple
+      ? (current.length >= 2 ? current : [...current, newSession(2)])
+      : [current[0]]
+    this.patch.emit({ estructura: wantsMultiple ? 'programa_secuencial' : 'sesion_unica', sesiones: sessions })
   }
   patchSession(id: string, p: Partial<FormSession>) {
     this.patch.emit({
@@ -390,17 +455,17 @@ export class EfCapacityComponent {
         <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">1. Información del evento</h4><button type="button" (click)="goto.emit(1)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
         <div class="grid sm:grid-cols-2 gap-x-6"><div *ngFor="let kv of dl1()" class="flex justify-between gap-3 py-2 border-b text-xs"><span style="color:var(--gco-text-3)">{{ kv[0] }}</span><b class="text-right">{{ kv[1] || '—' }}</b></div></div>
       </section>
-      <section class="rounded-xl p-4" style="border:1px solid var(--gco-border)">
-        <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">2. Público y modalidad</h4><button type="button" (click)="goto.emit(2)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
+      <section *ngIf="!m.requiereInscripcion" class="rounded-xl p-4" style="border:1px solid var(--gco-border)">
+        <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">3. Público</h4><button type="button" (click)="goto.emit(3)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
         <div class="grid sm:grid-cols-2 gap-x-6"><div *ngFor="let kv of dl2()" class="flex justify-between gap-3 py-2 border-b text-xs"><span style="color:var(--gco-text-3)">{{ kv[0] }}</span><b class="text-right">{{ kv[1] || '—' }}</b></div></div>
       </section>
       <section class="rounded-xl p-4" style="border:1px solid var(--gco-border)">
-        <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">3. Programación</h4><button type="button" (click)="goto.emit(3)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
+        <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">4. Programación y modalidad</h4><button type="button" (click)="goto.emit(4)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
         <div class="space-y-2"><div *ngFor="let s of m.sesiones; let i = index" class="grid sm:grid-cols-4 gap-2 rounded-lg p-3 text-xs" style="background:var(--gco-surface-2)"><b>{{ m.sesiones.length > 1 ? 'Sesión ' + (i + 1) : 'Fecha y hora' }}</b><span>{{ s.fecha || 'Sin fecha' }}</span><span>{{ s.ini }}–{{ s.fin }}</span><span>{{ hrs(s.ini, s.fin) }} h</span></div></div>
         <div class="mt-3"><app-chip [tone]="conflicts().length ? 'red' : 'green'">{{ conflicts().length ? conflicts().length + ' cruce(s) detectado(s)' : 'Sin cruces' }}</app-chip></div>
       </section>
       <section class="rounded-xl p-4" style="border:1px solid var(--gco-border)">
-        <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">4. Cupos, inscripción y apoyo</h4><button type="button" (click)="goto.emit(4)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
+        <div class="flex justify-between mb-3"><h4 class="font-bold text-sm">2. Cupos, inscripción y apoyo</h4><button type="button" (click)="goto.emit(2)" class="text-xs font-bold flex items-center gap-1" style="color:var(--gco-green-dark)"><app-icon name="pencil-line" [size]="13" />Editar</button></div>
         <div class="grid sm:grid-cols-2 gap-x-6"><div *ngFor="let kv of dl4()" class="flex justify-between gap-3 py-2 border-b text-xs"><span style="color:var(--gco-text-3)">{{ kv[0] }}</span><b class="text-right">{{ kv[1] || '—' }}</b></div></div>
       </section>
     </div>`,
@@ -506,7 +571,7 @@ const CONV: Record<string, string> = {
       <div class="rounded-[12px] p-3.5" style="background:var(--gco-surface-2);border:1px solid var(--gco-border)">
         <div class="flex items-center justify-between mb-1.5"><span class="text-[11.5px] font-semibold" style="color:var(--gco-text-2)">Saturación estimada</span><app-chip [tone]="satTone()">{{ sat() }}% / mes-persona</app-chip></div>
         <div class="h-2 rounded-full overflow-hidden" style="background:var(--gco-border)"><div class="h-full rounded-full transition-all" [style.width.%]="minSat()" [style.background]="satBar()"></div></div>
-        <p class="text-[10.5px] mt-1.5" style="color:var(--gco-text-3)">Sobre la capacidad mensual de 20 h por persona (Ley 1857).</p>
+        <p class="text-[10.5px] mt-1.5" style="color:var(--gco-text-3)">Sobre la capacidad mensual derivada del parámetro anual vigente administrado por For+.</p>
       </div>
 
       <div>

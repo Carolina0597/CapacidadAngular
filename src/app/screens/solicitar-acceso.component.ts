@@ -49,7 +49,12 @@ const REQUEST_TYPES = [
           <div><app-label [required]="true">Persona que gestionará el rol</app-label><select class="w-full mt-1 px-3 py-2.5 rounded-lg border bg-white" [value]="gestor()" (change)="gestor.set($any($event.target).value)"><option value="">Selecciona una persona del Directorio Activo</option><option *ngFor="let p of people" [value]="p">{{ p }}</option></select></div>
         </div>
         <div><app-label [required]="true">Descripción del Área promotora</app-label><app-text-area [value]="otraDescripcion()" (valueChange)="otraDescripcion.set($event)" placeholder="Describe su propósito, alcance, público y tipos de eventos que gestionará"></app-text-area></div>
-        <div class="rounded-lg p-3 text-xs" style="background:white;border:1px solid var(--gco-border)"><b>Al aprobarse:</b> el nombre se incorporará automáticamente al catálogo de Áreas promotoras, al formulario de creación de eventos y a los filtros de consulta.</div>
+        <div class="grid md:grid-cols-2 gap-4 rounded-xl p-4" style="background:white;border:1px solid var(--gco-border)">
+          <div><app-label [required]="true">Año de la proyección inicial</app-label><input type="number" min="2026" max="2100" class="in mt-1" [value]="anoMeta()" (input)="anoMeta.set(+$any($event.target).value)"/></div>
+          <div><app-label [required]="true">Horas proyectadas de eventos para el año</app-label><input type="number" min="0" step="0.5" class="in mt-1" [value]="horasMeta()" (input)="horasMeta.set(+$any($event.target).value)" placeholder="Ej. 120"/></div>
+          <p class="md:col-span-2 text-xs" style="color:var(--gco-text-3)"><b>Base de las métricas:</b> esta proyección representa las horas que el Área promotora planea ejecutar durante el año seleccionado. For+ la valida al aprobar la creación y, después, es el único rol que puede administrarla o modificarla.</p>
+        </div>
+        <div class="rounded-lg p-3 text-xs" style="background:white;border:1px solid var(--gco-border)"><b>Al aprobarse:</b> el nombre se incorporará automáticamente al catálogo de Áreas promotoras, al formulario de creación de eventos y a los filtros de consulta. La proyección anual quedará registrada para el año indicado.</div>
       </div>
       <div><app-label [required]="true">Justificación</app-label><app-text-area [value]="justificacion()" (valueChange)="justificacion.set($event)" placeholder="Explica por qué necesitas crear o gestionar esta Área promotora"></app-text-area></div>
       <div class="flex justify-end"><app-btn icon="send" (clicked)="send()">Enviar solicitud</app-btn></div>
@@ -83,4 +88,26 @@ export class SolicitarAccesoComponent {
   otraDescripcion = signal('')
   gestor = signal('')
   justificacion = signal('')
+  anoMeta = signal(new Date().getFullYear())
+  horasMeta = signal<number>(0)
+
+  send() {
+    const u = this.user()
+    const creating = this.requestType() === 'crear_area'
+    const area = creating ? this.otraNombre().trim() : this.comunidad().trim()
+    if (!area || !this.justificacion().trim()) return
+    if (creating && (!this.gestor().trim() || !this.otraDescripcion().trim() || this.anoMeta() < 2026 || this.horasMeta() <= 0)) return
+    this.store.createAccessRequest({
+      solicitante: u.nombre, correo: u.correo, cargo: u.cargo, area: u.area, vp: u.vp,
+      comunidad: area, tipoSolicitud: this.requestType(), personaGestora: creating ? this.gestor() : undefined,
+      descripcionAreaPromotora: creating ? this.otraDescripcion().trim() : undefined,
+      anoMetaInicial: creating ? this.anoMeta() : undefined,
+      horasProyectadasAnuales: creating ? this.horasMeta() : undefined,
+      tipos: [], roles: ['area_promotora'], responsable: creating ? this.gestor() : u.nombre,
+      fechaInicio: new Date().toISOString().slice(0,10), vigencia: 'Vigente hasta revocación',
+      justificacion: this.justificacion().trim(), observaciones: ''
+    }, this.store.state().session.userId, false)
+    this.ok.set('Solicitud enviada a For+.')
+    this.tab.set('estado')
+  }
 }

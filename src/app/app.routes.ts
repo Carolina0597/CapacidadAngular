@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router'
 import { AppShellComponent } from './shell/app-shell.component'
 import { HomeComponent } from './screens/home.component'
-import { CapacityScreenComponent, AnalyticsScreenComponent, AdministrationScreenComponent, AuditScreenComponent, ApprovalsScreenComponent, CitationsScreenComponent, AttendanceClosureScreenComponent } from './screens/operations.component'
+import { CapacityScreenComponent, AnalyticsScreenComponent, AdministrationScreenComponent, AuditScreenComponent, ApprovalsScreenComponent, AttendanceClosureScreenComponent } from './screens/operations.component'
 import { GestionEventosComponent } from './screens/gestion-eventos.component'
 import { MisEventosComponent } from './screens/mis-eventos.component'
 import { MiEquipoComponent } from './screens/mi-equipo.component'
@@ -22,7 +22,6 @@ export const routes: Routes = [
       { path: 'administracion', component: AdministrationScreenComponent },
       { path: 'auditoria', component: AuditScreenComponent },
       { path: 'aprobaciones', component: ApprovalsScreenComponent },
-      { path: 'citaciones', component: CitationsScreenComponent },
       { path: 'asistencia-y-cierre', component: AttendanceClosureScreenComponent },
       { path: 'gestion-de-eventos', component: GestionEventosComponent },
       { path: 'mis-eventos', component: MisEventosComponent },

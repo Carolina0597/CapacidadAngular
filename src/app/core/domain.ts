@@ -312,6 +312,10 @@ export interface GcoEvent {
   /** Modelo completo del formulario cuando el evento fue creado desde la app. */
   model: Record<string, unknown> | null
   traza: TraceEntry[]
+  /** Conserva la planeación original para analítica de saturación, sin cargar horas al colaborador. */
+  reprogramaciones?: EventRescheduleRecord[]
+  /** Ventana controlada por el área promotora para que participantes confirmen asistencia. */
+  confirmacionAsistenciaHabilitada?: boolean
 }
 
 export interface AccessRequest {
@@ -323,6 +327,12 @@ export interface AccessRequest {
   area?: string
   vp?: string
   comunidad: string
+  /** Aplica cuando se solicita crear una nueva Área promotora. */
+  tipoSolicitud?: 'rol_existente' | 'crear_area'
+  personaGestora?: string
+  descripcionAreaPromotora?: string
+  anoMetaInicial?: number
+  horasProyectadasAnuales?: number
   tipos: string[]
   /** Permisos solicitados (códigos de REQ_ROLES). */
   roles: string[]
@@ -354,8 +364,8 @@ export interface Grant {
 }
 
 export type EnrollmentApprovalState = "no_requiere" | "pendiente" | "aprobada" | "rechazada"
-export type EnrollmentStatus = "inscrito" | "cancelado" | "lista_espera" | "confirmado" | "rechazado"
-export type SeatStatus = "sin_asignar" | "aprobado" | "lista_espera" | "rechazado" | "liberado" | "pendiente"
+export type EnrollmentStatus = "inscrito" | "cancelado" | "confirmado" | "rechazado"
+export type SeatStatus = "sin_asignar" | "aprobado" | "rechazado" | "liberado" | "pendiente"
 export type CitationStatus = "pendiente" | "programada" | "enviada" | "parcial" | "error" | "cancelada"
 export type AttendanceStatus = "pendiente" | "asistio" | "no_asistio" | "parcial" | "excusado" | "cancelo_previamente"
 
@@ -390,7 +400,6 @@ export interface Enrollment {
   eventoCruceNombre?: string
   approvalState: EnrollmentApprovalState
   estadoCupo: SeatStatus
-  posicionListaEspera?: number
   motivoRechazo?: string
   fechaCancelacion?: string
   motivoCancelacion?: string
@@ -444,13 +453,10 @@ export interface Citation {
 }
 export interface Attendance {
   id: string; eventId: string; sessionId: string; userId: string; estado: AttendanceStatus
+  /** Confirmación del participante durante la ventana habilitada. */
+  confirmadaPorParticipante?: boolean
   minutosAsistidos: number; justificacion?: string; evidencia?: string; fuente: "manual" | "excel" | "teams" | "qr"
   fechaRegistro: string; registradoPor: string
-}
-export interface SatisfactionResponse {
-  id: string; eventId: string; userId: string; satisfaccionGeneral: number; pertinencia: number
-  aplicabilidad: number; facilitador: number; organizacion: number; duracion: number; recomendacion: number
-  comentario?: string; cumplimientoObjetivo: number; fechaRespuesta: string
 }
 export interface TacticalValidation {
   id: string; eventId: string; enrollmentId: string; userId: string; grupoOperativo?: string
@@ -466,6 +472,35 @@ export interface CapacityStandard {
   umbralSaludable: number; umbralPreventivo: number; umbralAltaSaturacion: number; umbralSobreCapacidad: number
   vigenciaInicio: string; vigenciaFin?: string
 }
+
+export interface PromoterAreaCapacity {
+  id: string
+  area: string
+  ano: number
+  horasProyectadasAnuales: number
+  createdByArea: boolean
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface CapacityPolicy {
+  ano: number
+  horasAnualesPorColaborador: number
+  updatedBy: string
+  updatedAt: string
+}
+
+export interface EventRescheduleRecord {
+  fromPeriod: string
+  toPeriod: string
+  originalDate?: string
+  newDate?: string
+  plannedHours: number
+  reason: string
+  recordedAt: string
+  recordedBy: string
+}
+
 export interface PeriodConfiguration {
   id: string; nombre: string; mes: number; ano: number; fechaLimiteRegistro: string; fechaRevisionForPlus: string
   fechaPublicacion: string; fechaAperturaInscripcion: string; fechaCierreInscripcion: string; fechaLimiteCupos: string
@@ -525,10 +560,11 @@ export interface GcoState {
   approvals: ApprovalRequest[]
   citations: Citation[]
   attendance: Attendance[]
-  satisfaction: SatisfactionResponse[]
   tacticalValidations: TacticalValidation[]
   publications: Publication[]
   capacityStandards: CapacityStandard[]
+  promoterAreaCapacities: PromoterAreaCapacity[]
+  capacityPolicies: CapacityPolicy[]
   periodConfigurations: PeriodConfiguration[]
   notifications: Notification[]
   audit: AuditEntry[]
@@ -851,7 +887,7 @@ export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(_seq++).to
 /* ============================================================================
  * SEED — estado inicial simulado
  * ========================================================================== */
-export const SCHEMA = 13
+export const SCHEMA = 17
 
 function ev(
   id: string,
@@ -966,6 +1002,20 @@ export function seed(): GcoState {
     version: SCHEMA,
     session: { userId: "valeria", role: Role.ForPlus, periodo: "Agosto 2026", menuCollapsed: false, booted: false },
     events: [
+      ...Array.from({ length: 12 }, (_, monthIndex): GcoEvent => {
+        const month = String(monthIndex + 1).padStart(2, '0')
+        const eventId = `EVT-2026-CONF-${month}`
+        const date = `2026-${month}-15`
+        const monthName = new Date(2026, monthIndex, 15).toLocaleDateString('es-CO', { month: 'long' })
+        return ev(eventId, `Simulación de confirmación de asistencia — ${monthName}`, "Bienestar", "experiencia", "en_ejecucion", false, {
+          fecha: date,
+          periodo: `${monthName.charAt(0).toUpperCase() + monthName.slice(1)} 2026`,
+          confirmacionAsistenciaHabilitada: true,
+          sesiones: [{ nombre:"Sesión principal", fecha:date, ini:"09:00", fin:"11:00", horaInicio:"09:00", horaFin:"11:00", modalidad:"Presencial", lugar:"Auditorio principal", responsable:"Carolina Restrepo", cupos:"80" }],
+          model:{ obligatorio:false, invitadosIds:["daniel","alejandro"], invitadosCorreos:["daniel.marin@sistecredito.com","alejandro.gomez@sistecredito.com"], confirmacionAsistenciaHabilitada:true, demoConfirmacionSiempreActiva:true, objetivo:"Simular la confirmación de asistencia desde el calendario del colaborador y del líder.", descripcion:"Evento demostrativo disponible en cada mes de 2026. La ventana permanece activa solo para fines de demostración." }
+        })
+      }),
+      ev("EVT-2026-EXEC-001", "Taller en ejecución — Confirmación de asistencia", "For+ / Formación", "corporativa", "en_ejecucion", false, { createdBy:"carolina", fecha:"2026-08-05", periodo:"Agosto 2026", confirmacionAsistenciaHabilitada:false, publicoObjetivo:4, sesiones:[{nombre:"Sesión principal",fecha:"2026-08-05",ini:"08:00",fin:"17:00",horaInicio:"08:00",horaFin:"17:00",modalidad:"Presencial",lugar:"Auditorio PeopleOps",responsable:"Carolina Restrepo",cupos:"20"}], model:{obligatorio:false,requiereInscripcion:false,confirmacionAsistenciaHabilitada:false,invitadosIds:["daniel","alejandro","laura","sandra"],invitadosCorreos:["daniel.marin@sistecredito.com","alejandro.gomez@sistecredito.com","laura.roldan@sistecredito.com","sandra.roldan@sistecredito.com"],objetivo:"Validar la gestión de un evento en ejecución y la activación de la confirmación de asistencia.",descripcion:"Evento demostrativo para el rol Área Promotora. Al abrirlo se visualizan sus datos, invitados y el botón Habilitar confirmación."} }),
       ev("EVT-2026-0142", "Café con los que saben — Agosto", "For+ / Formación", "voluntaria", "inscripciones_abiertas", false, { fecha: "2026-08-06", model: { obligatorio: false, objetivo: "Compartir conocimiento práctico entre equipos.", descripcion: "Espacio voluntario para compartir conocimientos prácticos.", piezaEvento: { id:"PIE-142", nombre:"cafe-con-los-que-saben.jpg", tipo:"image/jpeg", tamano:245000, urlTemporal:"/placeholder.jpg", fechaCarga:"2026-07-15", cargadoPor:"carolina", estadoValidacion:"valido" } } }),
       ev("EVT-2026-0148", "Reinducción SG-SST", "SST", "normativa", "inscripciones_abiertas", false, { createdBy:"valeria", fecha: "2026-08-10", model: { obligatorio: true, objetivo: "Actualizar conocimientos obligatorios de SG-SST.", descripcion: "Reinducción obligatoria en seguridad y salud en el trabajo.", piezaEvento: { id:"PIE-148", nombre:"reinduccion-sst.jpg", tipo:"image/jpeg", tamano:230000, urlTemporal:"/placeholder.jpg", fechaCarga:"2026-07-15", cargadoPor:"carolina", estadoValidacion:"valido" } } }),
       ev("EVT-2026-0155", "Diplomado en Liderazgo", "For+ / Formación", "corporativa", "publicado", false, { createdBy:"valeria", fecha: "2026-08-13", model: { obligatorio: true, invitadosIds:["daniel","alejandro"], invitadosCorreos:["daniel.marin@sistecredito.com","alejandro.gomez@sistecredito.com"], objetivo: "Fortalecer habilidades de liderazgo.", descripcion: "Programa corporativo para fortalecer habilidades de liderazgo.", piezaEvento: { id:"PIE-155", nombre:"liderazgo.jpg", tipo:"image/jpeg", tamano:260000, urlTemporal:"/placeholder.jpg", fechaCarga:"2026-07-15", cargadoPor:"carolina", estadoValidacion:"valido" } } }),
@@ -985,9 +1035,9 @@ export function seed(): GcoState {
       ev("EVT-2026-0183", "Encuentro de comunidades", "Comunidad Nexus / Makers", "experiencia", "reprogramado", false, { fecha:"2026-08-12", review:{ decision:"aplazado", fechaConfirmada:"2026-09-09", observaciones:"For+ propone moverlo al 9 de septiembre a las 2:00 p. m. por disponibilidad organizacional." }, model:{ obligatorio:false, horaPropuesta:"14:00", objetivo:"Conectar comunidades internas.", descripcion:"Evento aplazado con fecha, hora y comentarios propuestos por For+." } }),
       ev("EVT-2026-0184", "Formación en protección de datos", "Cumplimiento", "normativa", "aprobado", false, { fecha:"2026-08-14", model:{ obligatorio:true, objetivo:"Actualizar lineamientos de protección de datos.", descripcion:"Evento aprobado, pendiente de publicación." } }),
       ev("EVT-2026-0185", "Semana de hábitos saludables", "Bienestar", "experiencia", "inscripciones_cerradas", false, { fecha:"2026-08-19", model:{ obligatorio:false, requiereInscripcion:true, objetivo:"Promover hábitos saludables.", descripcion:"Inscripciones cerradas; pendiente de ejecución." } }),
-      ev("EVT-2026-0186", "Charla de seguridad digital", "Seguridad de la Información", "sensibilizacion", "cerrado", false, { fecha:"2026-08-21", cierre:{ resultado:"satisfactorio", comentario:"Evento ejecutado y asistencia registrada.", asistentesCargados:true, registradoPor:"carolina", registradoAt:"2026-08-21T18:00:00Z" }, model:{ obligatorio:true, objetivo:"Reforzar prácticas de seguridad digital.", descripcion:"Ejemplo de evento cerrado." } }),
+      ev("EVT-2026-0186", "Charla de seguridad digital", "Seguridad de la Información", "sensibilizacion", "cerrado", false, { fecha:"2026-08-21", periodo:"Agosto 2026", publicoObjetivo:6, cupos:5, inscritos:6, aprobados:6, citados:6, sesiones:[{ nombre:"Charla de seguridad digital", fecha:"2026-08-21", ini:"09:00", fin:"11:00", horaInicio:"09:00", horaFin:"11:00", modalidad:"Virtual", lugar:"Microsoft Teams", enlace:"https://teams.microsoft.com/l/meetup-join/demo", responsable:"Carolina Restrepo", cupos:"5" }], cierre:{ resultado:"satisfactorio", comentario:"El evento cumplió el objetivo. Se reforzaron prácticas de seguridad digital y se resolvieron inquietudes sobre phishing, contraseñas y manejo de información.", asistentesCargados:true, registradoPor:"carolina", registradoAt:"2026-08-21T18:00:00Z" }, model:{ obligatorio:true, requiereInscripcion:false, requiereCupos:true, cuposTotales:5, modalidad:"Virtual", lugar:"Microsoft Teams", horaInicio:"09:00", horaFin:"11:00", invitadosIds:["daniel","laura","alejandro","sandra","mario","juliana"], invitadosCorreos:["daniel.marin@sistecredito.com","laura.roldan@sistecredito.com","alejandro.gomez@sistecredito.com","sandra.roldan@sistecredito.com","mario.franco@sistecredito.com","juliana.gonzalez@sistecredito.com"], objetivo:"Reforzar prácticas de seguridad digital.", descripcion:"Charla práctica sobre prevención de phishing, gestión segura de contraseñas y protección de la información corporativa." } }),
       ev("EVT-2026-0187", "Feria de servicios internos", "For+ / Formación", "otras", "cancelado", false, { fecha:"2026-08-26", model:{ obligatorio:false, objetivo:"Dar a conocer servicios internos.", descripcion:"Ejemplo cancelado por decisión del área promotora." }, traza:[{ actor:"carolina", ts:"2026-07-28T10:00:00Z", from:"aprobado", to:"cancelado", comentario:"Cancelado por cambio de alcance." }] }),
-      ev("EVT-2026-0188", "Actualización obligatoria de plataforma", "For+ / Formación", "corporativa", "cupos_asignados", false, { fecha:"2026-08-29", model:{ obligatorio:true, requiereInscripcion:false, requiereAprobacionInvitados:true, objetivo:"Actualizar conocimientos operativos sobre la plataforma.", descripcion:"Evento sin inscripción con personas agrupadas por área y cargo para aprobación de líderes.", invitadosIds:["daniel","laura","sandra","mario"], invitadosCorreos:["daniel.marin@sistecredito.com","laura.roldan@sistecredito.com","sandra.roldan@sistecredito.com","mario.franco@sistecredito.com"] } }),
+      ev("EVT-2026-0188", "Actualización obligatoria de plataforma", "For+ / Formación", "corporativa", "cupos_asignados", false, { fecha:"2026-08-29", periodo:"Agosto 2026", publicoObjetivo:5, sesiones:[{ nombre:"Actualización obligatoria de plataforma", fecha:"2026-08-29", ini:"14:00", fin:"16:00", horaInicio:"14:00", horaFin:"16:00", modalidad:"Virtual", lugar:"Microsoft Teams", responsable:"Carolina Restrepo" }], model:{ obligatorio:true, requiereInscripcion:false, requiereAprobacionInvitados:true, objetivo:"Actualizar conocimientos operativos sobre la plataforma.", descripcion:"Evento sin inscripción. Las personas fueron seleccionadas desde el inicio y agrupadas para solicitar aprobación a sus líderes después de la aprobación de For+.", modalidad:"Virtual", lugar:"Microsoft Teams", horaInicio:"14:00", horaFin:"16:00", invitadosIds:["valeria","daniel","laura","sandra","mario"], invitadosCorreos:["valeria.torres@sistecredito.com","daniel.marin@sistecredito.com","laura.roldan@sistecredito.com","sandra.roldan@sistecredito.com","mario.franco@sistecredito.com"], personasAprobacionCorreos:["valeria.torres@sistecredito.com","daniel.marin@sistecredito.com","laura.roldan@sistecredito.com","sandra.roldan@sistecredito.com","mario.franco@sistecredito.com"], gruposAprobacionInvitados:[{ id:"GRP-PERM-TEC", nombre:"Tecnología y For+", correosAprobadores:["carolina.restrepo@sistecredito.com","alejandro.gomez@sistecredito.com"], correoAprobador:"carolina.restrepo@sistecredito.com", instrucciones:"Validar disponibilidad y cobertura antes de autorizar la participación.", personasCorreos:["valeria.torres@sistecredito.com","daniel.marin@sistecredito.com"] },{ id:"GRP-PERM-OPE", nombre:"Operaciones y Riesgos", correosAprobadores:["alejandro.gomez@sistecredito.com","laura.roldan@sistecredito.com"], correoAprobador:"alejandro.gomez@sistecredito.com", instrucciones:"Validar la operación y los posibles cruces de agenda.", personasCorreos:["laura.roldan@sistecredito.com","sandra.roldan@sistecredito.com","mario.franco@sistecredito.com"] }] } }),
     ],
     accessRequests: [
       ar("SOL-2026-0007", "Daniel Marín", "Agilismo (Vía Jay)", ["crear", "inscritos"], "aprobada", "Mario Franco", "2026-06-18", "2026-12-31"),
@@ -996,6 +1046,17 @@ export function seed(): GcoState {
       ar("SOL-2026-0003", "Daniel Marín", "SST", ["crear", "inscritos", "cupos"], "vencida", "Pamela Brand", "2026-05-02", "2026-06-30"),
     ],
     enrollments: [
+      { id:"INS-EXEC-DANIEL", eventId:"EVT-2026-EXEC-001", userId:"daniel", sessionIds:[], createdAt:"2026-08-01T09:00:00Z", fechaInscripcion:"2026-08-01T09:00:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:17, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
+      { id:"INS-EXEC-ALEJANDRO", eventId:"EVT-2026-EXEC-001", userId:"alejandro", sessionIds:[], createdAt:"2026-08-01T09:05:00Z", fechaInscripcion:"2026-08-01T09:05:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:12, capacidadProyectada:21, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
+      { id:"INS-EXEC-LAURA", eventId:"EVT-2026-EXEC-001", userId:"laura", sessionIds:[], createdAt:"2026-08-01T09:10:00Z", fechaInscripcion:"2026-08-01T09:10:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:10, capacidadProyectada:19, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
+      { id:"INS-EXEC-SANDRA", eventId:"EVT-2026-EXEC-001", userId:"sandra", sessionIds:[], createdAt:"2026-08-01T09:15:00Z", fechaInscripcion:"2026-08-01T09:15:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:10, capacidadProyectada:19, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
+      ...Array.from({ length: 12 }, (_, monthIndex): Enrollment[] => {
+        const month = String(monthIndex + 1).padStart(2, '0')
+        return [
+          { id:`INS-CONF-DANIEL-${month}`, eventId:`EVT-2026-CONF-${month}`, userId:"daniel", sessionIds:[], createdAt:`2026-${month}-01T09:00:00Z`, fechaInscripcion:`2026-${month}-01T09:00:00Z`, estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:10, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
+          { id:`INS-CONF-ALEJANDRO-${month}`, eventId:`EVT-2026-CONF-${month}`, userId:"alejandro", sessionIds:[], createdAt:`2026-${month}-01T09:05:00Z`, fechaInscripcion:`2026-${month}-01T09:05:00Z`, estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:12, capacidadProyectada:14, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" }
+        ]
+      }).flat(),
       { id:"INS-DEMO-1", eventId:"EVT-2026-0142", userId:"daniel", sessionIds:[], createdAt:"2026-07-20T10:00:00Z", fechaInscripcion:"2026-07-20T10:00:00Z", estadoInscripcion:"inscrito", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:10, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"sin_asignar", liderNotificado:true, fechaNotificacionLider:"2026-07-20T10:00:00Z", estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-DEMO-2", eventId:"EVT-2026-0142", userId:"laura", sessionIds:[], createdAt:"2026-07-20T10:05:00Z", fechaInscripcion:"2026-07-20T10:05:00Z", estadoInscripcion:"inscrito", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:16, capacidadProyectada:18, cruceDetectado:false, approvalState:"pendiente", estadoCupo:"sin_asignar", liderNotificado:true, fechaNotificacionLider:"2026-07-20T10:05:00Z", estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-DEMO-3", eventId:"EVT-2026-0173", userId:"daniel", sessionIds:[], createdAt:"2026-07-19T09:00:00Z", fechaInscripcion:"2026-07-19T09:00:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:10, cruceDetectado:false, approvalState:"aprobada", estadoCupo:"aprobado", liderNotificado:true, fechaNotificacionLider:"2026-07-19T09:00:00Z", estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
@@ -1006,12 +1067,20 @@ export function seed(): GcoState {
       { id:"INS-DEMO-8", eventId:"EVT-2026-0139", userId:"daniel", sessionIds:[], createdAt:"2026-07-05T09:00:00Z", fechaInscripcion:"2026-07-05T09:00:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:10, cruceDetectado:false, approvalState:"aprobada", estadoCupo:"aprobado", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-DEMO-9", eventId:"EVT-2026-0139", userId:"laura", sessionIds:[], createdAt:"2026-07-05T09:05:00Z", fechaInscripcion:"2026-07-05T09:05:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:12, capacidadProyectada:14, cruceDetectado:false, approvalState:"aprobada", estadoCupo:"aprobado", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-DEMO-10", eventId:"EVT-2026-0139", userId:"sandra", sessionIds:[], createdAt:"2026-07-05T09:10:00Z", fechaInscripcion:"2026-07-05T09:10:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:10, capacidadProyectada:12, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
+      { id:"INS-FIN-1", eventId:"EVT-2026-0186", userId:"daniel", sessionIds:[], createdAt:"2026-08-10T08:00:00Z", fechaInscripcion:"2026-08-10T08:00:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:10, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"enviada", estadoAsistencia:"asistio" },
+      { id:"INS-FIN-2", eventId:"EVT-2026-0186", userId:"laura", sessionIds:[], createdAt:"2026-08-10T08:05:00Z", fechaInscripcion:"2026-08-10T08:05:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:12, capacidadProyectada:14, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"enviada", estadoAsistencia:"asistio" },
+      { id:"INS-FIN-3", eventId:"EVT-2026-0186", userId:"alejandro", sessionIds:[], createdAt:"2026-08-10T08:10:00Z", fechaInscripcion:"2026-08-10T08:10:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:18, capacidadProyectada:20, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"enviada", estadoAsistencia:"asistio" },
+      { id:"INS-FIN-4", eventId:"EVT-2026-0186", userId:"sandra", sessionIds:[], createdAt:"2026-08-10T08:15:00Z", fechaInscripcion:"2026-08-10T08:15:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:10, capacidadProyectada:12, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"enviada", estadoAsistencia:"asistio" },
+      { id:"INS-FIN-5", eventId:"EVT-2026-0186", userId:"mario", sessionIds:[], createdAt:"2026-08-10T08:20:00Z", fechaInscripcion:"2026-08-10T08:20:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:14, capacidadProyectada:16, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"enviada", estadoAsistencia:"no_asistio" },
+      { id:"INS-FIN-6", eventId:"EVT-2026-0186", userId:"juliana", sessionIds:[], createdAt:"2026-08-10T08:25:00Z", fechaInscripcion:"2026-08-10T08:25:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:9, capacidadProyectada:11, cruceDetectado:false, approvalState:"no_requiere", estadoCupo:"aprobado", liderNotificado:false, estadoCitacion:"enviada", estadoAsistencia:"asistio" },
+      { id:"INS-PERM-0", eventId:"EVT-2026-0188", userId:"valeria", sessionIds:[], createdAt:"2026-07-25T07:55:00Z", fechaInscripcion:"2026-07-25T07:55:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:6, capacidadProyectada:8, cruceDetectado:false, approvalState:"pendiente", estadoCupo:"pendiente", liderNotificado:true, fechaNotificacionLider:"2026-07-26T09:00:00Z", estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-PERM-1", eventId:"EVT-2026-0188", userId:"daniel", sessionIds:[], createdAt:"2026-07-25T08:00:00Z", fechaInscripcion:"2026-07-25T08:00:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:8, capacidadProyectada:10, cruceDetectado:false, approvalState:"aprobada", estadoCupo:"aprobado", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-PERM-2", eventId:"EVT-2026-0188", userId:"laura", sessionIds:[], createdAt:"2026-07-25T08:05:00Z", fechaInscripcion:"2026-07-25T08:05:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:14, capacidadProyectada:16, cruceDetectado:true, eventoCruceNombre:"Reinducción SG-SST", approvalState:"pendiente", estadoCupo:"pendiente", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-PERM-3", eventId:"EVT-2026-0188", userId:"sandra", sessionIds:[], createdAt:"2026-07-25T08:10:00Z", fechaInscripcion:"2026-07-25T08:10:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:10, capacidadProyectada:12, cruceDetectado:false, approvalState:"aprobada", estadoCupo:"aprobado", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
       { id:"INS-PERM-4", eventId:"EVT-2026-0188", userId:"mario", sessionIds:[], createdAt:"2026-07-25T08:15:00Z", fechaInscripcion:"2026-07-25T08:15:00Z", estadoInscripcion:"confirmado", confirmaDisponibilidad:true, aceptaPoliticaCancelacion:true, aceptaNoGarantiaCupo:true, capacidadAntes:18, capacidadProyectada:20, cruceDetectado:false, approvalState:"rechazada", estadoCupo:"rechazado", liderNotificado:true, estadoCitacion:"pendiente", estadoAsistencia:"pendiente" },
     ],
     approvals: [
+      { id:"APR-PERM-0", eventId:"EVT-2026-0188", enrollmentIds:["INS-PERM-0"], userIds:["valeria"], approverType:"aprobador_especifico", approvers:["carolina.restrepo@sistecredito.com"], correosAprobadores:["carolina.restrepo@sistecredito.com"], regla:"todos", fechaLimite:"2026-08-20", instrucciones:"Validar disponibilidad y cobertura antes de autorizar la participación.", observacionObligatoriaAprobar:false, recordatorios:true, numeroRecordatorios:1, escalado:false, comportamientoAlVencer:"escalar", estado:"pendiente", respuestas:[], createdBy:"carolina", createdAt:"2026-07-25T08:30:00Z" },
       { id:"APR-PERM-1", eventId:"EVT-2026-0188", enrollmentIds:["INS-PERM-1","INS-PERM-3"], userIds:["daniel","sandra"], approverType:"aprobador_especifico", approvers:["alejandro.gomez@sistecredito.com"], correosAprobadores:["alejandro.gomez@sistecredito.com"], regla:"todos", fechaLimite:"2026-08-20", instrucciones:"Grupo Operaciones y Contact Center", observacionObligatoriaAprobar:false, recordatorios:true, numeroRecordatorios:0, escalado:false, comportamientoAlVencer:"escalar", estado:"aprobada", respuestas:[{approver:"alejandro.gomez@sistecredito.com",decision:"aprobada",ts:"2026-07-26T10:00:00Z",observacion:"Aprobado para ambas personas."}], createdBy:"carolina", createdAt:"2026-07-25T09:00:00Z" },
       { id:"APR-PERM-2", eventId:"EVT-2026-0188", enrollmentIds:["INS-PERM-2"], userIds:["laura"], approverType:"aprobador_especifico", approvers:["lider.riesgos@sistecredito.com"], correosAprobadores:["lider.riesgos@sistecredito.com"], regla:"todos", fechaLimite:"2026-08-20", instrucciones:"Grupo Riesgos de Crédito", observacionObligatoriaAprobar:false, recordatorios:true, numeroRecordatorios:1, escalado:false, comportamientoAlVencer:"escalar", estado:"pendiente", respuestas:[], createdBy:"carolina", createdAt:"2026-07-25T09:05:00Z" },
       { id:"APR-PERM-3", eventId:"EVT-2026-0188", enrollmentIds:["INS-PERM-4"], userIds:["mario"], approverType:"aprobador_especifico", approvers:["lider.riesgos@sistecredito.com"], correosAprobadores:["lider.riesgos@sistecredito.com"], regla:"todos", fechaLimite:"2026-08-20", instrucciones:"Grupo Especialistas de Riesgos", observacionObligatoriaAprobar:false, recordatorios:false, numeroRecordatorios:0, escalado:false, comportamientoAlVencer:"mantener_pendiente", estado:"rechazada", respuestas:[{approver:"lider.riesgos@sistecredito.com",decision:"rechazada",ts:"2026-07-26T11:00:00Z",observacion:"No hay cobertura operativa en esa fecha."}], createdBy:"carolina", createdAt:"2026-07-25T09:10:00Z" },
@@ -1021,11 +1090,23 @@ export function seed(): GcoState {
       { id:"APR-DEMO-4", eventId:"EVT-2026-0142", enrollmentIds:["INS-DEMO-7"], userIds:["juliana"], approverType:"aprobador_especifico", approvers:["alejandro.gomez@sistecredito.com"], correosAprobadores:["alejandro.gomez@sistecredito.com"], regla:"todos", fechaLimite:"2026-08-01", instrucciones:"Validar capacidad.", observacionObligatoriaAprobar:false, recordatorios:true, numeroRecordatorios:1, escalado:false, comportamientoAlVencer:"escalar", estado:"pendiente", respuestas:[], createdBy:"carolina", createdAt:"2026-07-20T11:15:00Z" }
     ],
     citations: [],
-    attendance: [],
-    satisfaction: [],
+    attendance: [
+      { id:"ATT-FIN-1", eventId:"EVT-2026-0186", sessionId:"principal", userId:"daniel", estado:"asistio", minutosAsistidos:120, fuente:"manual", fechaRegistro:"2026-08-21T17:10:00Z", registradoPor:"carolina" },
+      { id:"ATT-FIN-2", eventId:"EVT-2026-0186", sessionId:"principal", userId:"laura", estado:"asistio", minutosAsistidos:115, fuente:"manual", fechaRegistro:"2026-08-21T17:11:00Z", registradoPor:"carolina" },
+      { id:"ATT-FIN-3", eventId:"EVT-2026-0186", sessionId:"principal", userId:"alejandro", estado:"asistio", minutosAsistidos:120, fuente:"teams", fechaRegistro:"2026-08-21T17:12:00Z", registradoPor:"carolina" },
+      { id:"ATT-FIN-4", eventId:"EVT-2026-0186", sessionId:"principal", userId:"sandra", estado:"asistio", minutosAsistidos:105, fuente:"excel", fechaRegistro:"2026-08-21T17:13:00Z", registradoPor:"carolina" },
+      { id:"ATT-FIN-5", eventId:"EVT-2026-0186", sessionId:"principal", userId:"mario", estado:"no_asistio", minutosAsistidos:0, justificacion:"Novedad operativa", fuente:"manual", fechaRegistro:"2026-08-21T17:14:00Z", registradoPor:"carolina" },
+      { id:"ATT-FIN-6", eventId:"EVT-2026-0186", sessionId:"principal", userId:"juliana", estado:"asistio", minutosAsistidos:110, fuente:"teams", fechaRegistro:"2026-08-21T17:15:00Z", registradoPor:"carolina" }
+    ],
     tacticalValidations: [],
     publications: [],
     capacityStandards: [{ id: "STD-1", nombre: "Estándar corporativo", horasAnuales: 240, horasMensuales: 20, poblacionAplicable: "Todos", umbralSaludable: 60, umbralPreventivo: 80, umbralAltaSaturacion: 100, umbralSobreCapacidad: 101, vigenciaInicio: "2026-01-01" }],
+    promoterAreaCapacities: [
+      { id: "CAP-AREA-1", area: "Cumplimiento", ano: 2026, horasProyectadasAnuales: 120, createdByArea: true, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" },
+      { id: "CAP-AREA-2", area: "Seguridad de la Información", ano: 2026, horasProyectadasAnuales: 96, createdByArea: true, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" },
+      { id: "CAP-AREA-3", area: "For+ / Formación", ano: 2026, horasProyectadasAnuales: 180, createdByArea: true, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" }
+    ],
+    capacityPolicies: [{ ano: 2026, horasAnualesPorColaborador: 240, updatedBy: "forplus", updatedAt: "2026-08-04T12:00:00Z" }],
     periodConfigurations: PERIODOS.map((nombre, i) => ({ id: `PER-${i+1}`, nombre, mes: 7+i, ano: 2026, fechaLimiteRegistro: `2026-${String(6+i).padStart(2,"0")}-30`, fechaRevisionForPlus: `2026-${String(7+i).padStart(2,"0")}-02`, fechaPublicacion: `2026-${String(7+i).padStart(2,"0")}-05`, fechaAperturaInscripcion: `2026-${String(7+i).padStart(2,"0")}-05`, fechaCierreInscripcion: `2026-${String(7+i).padStart(2,"0")}-15`, fechaLimiteCupos: `2026-${String(7+i).padStart(2,"0")}-18`, fechaLimiteCitacion: `2026-${String(7+i).padStart(2,"0")}-20`, fechaLimiteCierre: `2026-${String(8+i).padStart(2,"0")}-05`, estado: i < 2 ? "activo" : "borrador" })),
     notifications: [
       { esPlantilla:true, processOrder:1, processLabel:"Solicitud de acceso", ...no("evento_recibido", Role.ForPlus, "📥 Nueva solicitud de acceso", "Daniel Marín solicitó acceso a la comunidad Agilismo (Vía Jay).", true, false, "SOL-2026-0007"), destinatarioCorreo:"forplus@sistecredito.com", remitente:"Gestión de Capacidad Organizacional", asunto:"📥 Nueva solicitud de acceso · Agilismo (Vía Jay)", activador:"Un colaborador completa el formulario y envía la solicitud de acceso.", preheader:"Revisa comunidad, permisos solicitados y vigencia propuesta.", cuerpo:`Hola equipo For+ 👋
@@ -1136,11 +1217,6 @@ Te informamos que Daniel Marín ya tiene confirmada su participación en el even
 🕘 Hora: 9:00 a. m. a 11:00 a. m.
 
 Si identificas alguna novedad, por favor revísala con el talento y hazla llegar oportunamente al área promotora.`, ctaLabel:"Ver evento" },
-      { esPlantilla:true, processOrder:16, processLabel:"Citación", ...no("informativa", Role.Colaborador, "📨 Citación enviada", "Ya te enviamos la citación del evento.", false, false, "EVT-2026-0173"), destinatarioCorreo:"daniel.marin@sistecredito.com", remitente:"Gestión de Capacidad Organizacional", asunto:"📨 Citación del evento · Actualización de procesos", activador:"El área promotora genera y envía las citaciones a los asistentes confirmados.", preheader:"Consulta lugar, enlace o instrucciones del evento.", cuerpo:`Hola Daniel 👋
-
-Ya te enviamos la citación del evento Actualización de procesos 📨
-
-Allí encontrarás la información principal para tu asistencia: fecha, hora, lugar o enlace de conexión, según aplique.`, ctaLabel:"Ver citación" },
       { esPlantilla:true, processOrder:17, processLabel:"Recordatorio", ...no("recordatorio", Role.Colaborador, "⏰ Recordatorio de evento", "Tu evento inicia próximamente.", false, false, "EVT-2026-0173"), destinatarioCorreo:"daniel.marin@sistecredito.com", remitente:"Gestión de Capacidad Organizacional", asunto:"⏰ Recordatorio · Tu evento se acerca", activador:"Se alcanza la anticipación configurada para el recordatorio.", preheader:"Revisa fecha, hora y lugar antes del evento.", cuerpo:`Hola Daniel 👋
 
 Te recordamos que tu evento se acerca ⏰
