@@ -22,7 +22,7 @@ export const NAV: NavGroup[] = [
     { key: 'analitica', label: 'Analítica', icon: 'bar-chart-3', href: '/analitica', roles: R.for_plus },
   ] },
   { group: 'Accesos', items: [
-    { key: 'administracion', label: 'Parámetros anuales', icon: 'settings', href: '/administracion', roles: R.for_plus },
+    { key: 'administracion', label: 'Parámetros anuales de capacidad', icon: 'settings', href: '/administracion', roles: R.for_plus },
     { key: 'solicitar', label: 'Solicitar acceso', icon: 'shield-plus', href: '/solicitar-acceso', roles: R.colaborador | R.lider },
     { key: 'accesos', label: 'Accesos y roles', icon: 'user-cog', href: '/solicitudes-de-acceso', roles: R.for_plus },
   ] },

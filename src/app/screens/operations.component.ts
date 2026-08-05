@@ -334,9 +334,10 @@ export class PersonalCapacityDashboardComponent {
     const waveBg = rawOcc < 70 ? 'linear-gradient(#a7e36f,#4caf50)' : rawOcc < 90 ? 'linear-gradient(#fde68a,#f59e0b)' : 'linear-gradient(#fdba74,#ef4444)'
     const detailRows = series.filter((x) => x.projected > 0 || x.executed > 0).map((x) => ({ label: x.label, projected: x.projected, executed: x.executed, cmp: pct(x.executed, x.projected), tone: pct(x.executed, x.projected) >= 85 ? 'green' : pct(x.executed, x.projected) >= 60 ? 'amber' : 'red', reading: x.month < currentMonth ? 'Cierre del mes' : x.month === currentMonth ? 'Avance a la fecha' : 'Proyección futura' }))
     const kpis = [
-      { icon: 'target', l: 'Objetivo anual', v: `${annualTarget} h`, h: 'Capacidad de referencia' },
+      { icon: 'target', l: 'Objetivo anual', v: `${annualTarget} h`, h: 'Capacidad anual vigente' },
+      { icon: 'circle-check-big', l: 'Consumidas del objetivo anual', v: `${annualExecuted.toFixed(1)} h`, h: `${pct(annualExecuted, annualTarget)}% de ${annualTarget} h anuales` },
       { icon: 'calendar-days', l: 'Proyectadas este mes', v: `${monthCommitted.toFixed(1)} h`, h: `${pct(monthCommitted, monthlyTarget)}% de ${monthlyTarget} h` },
-      { icon: 'circle-check-big', l: 'Consumidas a la fecha', v: `${monthExecuted.toFixed(1)} h`, h: `${pct(monthExecuted, monthCommitted)}% de cumplimiento` },
+      { icon: 'clock-3', l: 'Consumidas este mes', v: `${monthExecuted.toFixed(1)} h`, h: `${pct(monthExecuted, monthCommitted)}% de lo proyectado` },
       { icon: 'hourglass', l: 'Disponibles este mes', v: `${monthlyAvailable.toFixed(1)} h`, h: `${annualAvailable.toFixed(1)} h disponibles en el año` },
     ]
     return { user, occ, waveBg, status, st: this.stMap[status.tone], annualProjected, annualExecuted, annualCmp: pct(annualExecuted, annualProjected), donut, typeEntries, projectedPoints, executedPoints, points, upcoming, detailRows, kpis }
@@ -590,35 +591,52 @@ export class AnalyticsScreenComponent {
 }
 
 /* =========================================================================
-   Administración
+   Parámetros anuales de capacidad
    ========================================================================= */
 @Component({
   selector: 'app-administration-screen',
   standalone: true,
-  imports: [CommonModule, PageHeaderComponent, CardComponent, ChipComponent, IconComponent],
+  imports: [CommonModule, PageHeaderComponent, CardComponent, IconComponent],
   template: `
-    <app-page-header title="Administración" sub="Parametrización funcional de periodos, capacidad, catálogos y permisos."></app-page-header>
-    <div class="grid lg:grid-cols-2 gap-4">
-      <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="calendar-check" [size]="18"></app-icon><h3 class="font-bold">Periodos</h3></div>
-        <div *ngFor="let p of periods()" class="py-3 border-b text-sm"><div class="flex justify-between"><b>{{ p.nombre }}</b><app-chip [tone]="p.estado === 'activo' ? 'green' : 'neutral'">{{ p.estado }}</app-chip></div><div class="text-xs mt-1" style="color:var(--gco-text-2)">Inscripción: {{ p.fechaAperturaInscripcion }} → {{ p.fechaCierreInscripcion }}</div></div>
-      </app-card>
-      <app-card class="p-5" style="display:block"><div class="flex items-center gap-2 mb-4"><app-icon name="gauge" [size]="18"></app-icon><h3 class="font-bold">Horas anuales permitidas por colaborador</h3></div>
-        <p class="text-xs mb-4" style="color:var(--gco-text-3)">For+ administra por año el máximo de horas que un colaborador puede dedicar a los eventos. Este valor es la base del ICOD, las horas disponibles, la capacidad mensual derivada, los semáforos y el mapa de saturación.</p>
-        <div class="grid grid-cols-[110px_1fr_auto] gap-2 items-end rounded-lg p-4 mb-3" style="background:var(--gco-surface-2)"><label><span class="text-xs font-bold">Año</span><input #policyYear type="number" min="2026" [value]="selectedPolicyYear()" (input)="selectedPolicyYear.set(+policyYear.value)" class="in mt-1"/></label><label><span class="text-xs font-bold">Horas anuales</span><input #annual type="number" min="1" [value]="policyForYear()?.horasAnualesPorColaborador || ''" class="in mt-1" placeholder="Ej. 104"/></label><button class="px-3 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)" (click)="savePolicy(selectedPolicyYear(),+annual.value)">Guardar año</button></div>
-        <div class="space-y-2"><div *ngFor="let x of policies()" class="flex justify-between rounded-lg p-3 text-sm" style="background:var(--gco-surface-2)"><div><b>Año {{x.ano}}</b><div class="text-xs">Equivalente mensual: {{(x.horasAnualesPorColaborador/12).toFixed(1)}} h</div></div><b>{{x.horasAnualesPorColaborador}} h/año</b></div></div>
-      </app-card>
-    </div>
-    <app-card class="p-5 mt-4" style="display:block"><div class="flex flex-wrap justify-between gap-3"><div><h3 class="font-bold mb-1">Horas proyectadas anuales por Área promotora</h3><p class="text-xs mb-4">El Área promotora propone el valor al crearse. For+ lo valida y es el único rol que puede crear, editar o actualizar la proyección de cada año.</p></div><label><span class="text-xs font-bold">Año a administrar</span><input #areaYear type="number" min="2026" [value]="selectedAreaYear()" (input)="selectedAreaYear.set(+areaYear.value)" class="in mt-1 w-32"/></label></div>
-      <div class="grid md:grid-cols-[1fr_150px_auto] gap-2 p-3 mb-4 rounded-lg" style="background:var(--gco-blue-soft)"><select #newArea class="in"><option value="">Selecciona un Área promotora</option><option *ngFor="let a of allAreas()" [value]="a">{{a}}</option></select><input #newHours type="number" min="0" step="0.5" class="in" placeholder="Horas del año"/><button class="px-3 py-2 rounded-lg text-xs font-bold text-white" style="background:var(--gco-green)" (click)="saveArea(newArea.value,selectedAreaYear(),+newHours.value)">Agregar o actualizar</button></div>
-      <div class="space-y-2"><div *ngFor="let x of areaCapacitiesForYear()" class="grid grid-cols-[1fr_110px_150px_auto] gap-2 items-center rounded-lg p-3" style="background:var(--gco-surface-2)"><b class="text-sm">{{x.area}}</b><span class="text-xs">Año {{x.ano}}</span><input #hours type="number" min="0" step="0.5" [value]="x.horasProyectadasAnuales" class="in"/><button class="px-3 py-2 rounded-lg text-xs font-bold border bg-white" (click)="saveArea(x.area,x.ano,+hours.value)">Guardar</button></div><div *ngIf="!areaCapacitiesForYear().length" class="p-6 text-center text-sm">No hay proyecciones registradas para este año.</div></div>
+    <app-page-header title="Parámetros anuales de capacidad" sub="For+ administra las bases anuales utilizadas por las métricas de capacidad organizacional."></app-page-header>
+
+    <app-card class="p-5 mb-4" style="display:block">
+      <div class="flex items-center gap-2 mb-2"><app-icon name="gauge" [size]="18"></app-icon><h3 class="font-bold">Horas anuales permitidas por colaborador</h3></div>
+      <p class="text-xs mb-4" style="color:var(--gco-text-3)">Base anual a nivel compañía para ICOD, horas disponibles, equivalencia mensual, semáforos y mapa de saturación.</p>
+      <div class="grid md:grid-cols-[130px_1fr_auto] gap-2 items-end rounded-lg p-4 mb-4" style="background:var(--gco-blue-soft)">
+        <label><span class="text-xs font-bold">Año</span><input #policyYear type="number" min="2026" [value]="selectedPolicyYear()" (input)="selectedPolicyYear.set(+policyYear.value)" class="in mt-1"/></label>
+        <label><span class="text-xs font-bold">Horas anuales</span><input #annual type="number" min="1" [value]="policyForYear()?.horasAnualesPorColaborador || ''" class="in mt-1" placeholder="Ej. 104"/></label>
+        <button class="px-4 py-2 rounded-lg text-sm font-bold text-white" style="background:var(--gco-green)" (click)="savePolicy(selectedPolicyYear(),+annual.value)">Guardar año</button>
+      </div>
+      <div class="space-y-2">
+        <div *ngFor="let x of policies()" class="grid md:grid-cols-[1fr_170px_auto] gap-2 items-center rounded-lg p-3" style="background:var(--gco-surface-2)">
+          <div><b>Año {{x.ano}}</b><div class="text-xs" style="color:var(--gco-text-3)">Equivalente mensual calculado</div></div>
+          <input #editAnnual type="number" min="1" [value]="x.horasAnualesPorColaborador" class="in"/>
+          <button class="px-3 py-2 rounded-lg text-xs font-bold border bg-white" (click)="savePolicy(x.ano,+editAnnual.value)">Guardar cambios</button>
+        </div>
+      </div>
     </app-card>
-    <app-card class="p-5 mt-4" style="display:block"><h3 class="font-bold mb-3">Catálogos configurables</h3><div class="flex flex-wrap gap-2"><app-chip *ngFor="let x of catalogos" tone="blue">{{ x }}</app-chip></div></app-card>`,
+
+    <app-card class="p-5" style="display:block">
+      <div class="flex flex-wrap justify-between gap-3">
+        <div><h3 class="font-bold mb-1">Horas proyectadas anuales por Área promotora</h3><p class="text-xs mb-4" style="color:var(--gco-text-3)">For+ registra o edita la proyección de cada Área para el año seleccionado. Es la base del cumplimiento anual y la analítica comparativa.</p></div>
+        <label><span class="text-xs font-bold">Año a administrar</span><input #areaYear type="number" min="2026" [value]="selectedAreaYear()" (input)="selectedAreaYear.set(+areaYear.value)" class="in mt-1 w-32"/></label>
+      </div>
+      <div class="grid md:grid-cols-[1fr_170px_auto] gap-2 p-3 mb-4 rounded-lg" style="background:var(--gco-blue-soft)">
+        <select #newArea class="in"><option value="">Selecciona un Área promotora</option><option *ngFor="let a of allAreas()" [value]="a">{{a}}</option></select>
+        <input #newHours type="number" min="0" step="0.5" class="in" placeholder="Horas del año"/>
+        <button class="px-3 py-2 rounded-lg text-xs font-bold text-white" style="background:var(--gco-green)" (click)="saveArea(newArea.value,selectedAreaYear(),+newHours.value)">Agregar o actualizar</button>
+      </div>
+      <div class="space-y-2">
+        <div *ngFor="let x of areaCapacitiesForYear()" class="grid md:grid-cols-[1fr_100px_170px_auto] gap-2 items-center rounded-lg p-3" style="background:var(--gco-surface-2)">
+          <b class="text-sm">{{x.area}}</b><span class="text-xs">Año {{x.ano}}</span><input #hours type="number" min="0" step="0.5" [value]="x.horasProyectadasAnuales" class="in"/><button class="px-3 py-2 rounded-lg text-xs font-bold border bg-white" (click)="saveArea(x.area,x.ano,+hours.value)">Guardar cambios</button>
+        </div>
+        <div *ngIf="!areaCapacitiesForYear().length" class="p-6 text-center text-sm">No hay proyecciones registradas para este año.</div>
+      </div>
+    </app-card>`,
 })
 export class AdministrationScreenComponent {
-  catalogos = ['Usuarios y permisos', 'Áreas promotoras', 'Tipologías y subtipos', 'Táctica', 'Comunicaciones', 'Plantillas de notificación']
   constructor(public store: GcoStore) {}
-  periods = computed(() => this.store.state().periodConfigurations)
-  standards = computed(() => this.store.state().capacityStandards)
   selectedPolicyYear = signal(new Date().getFullYear())
   selectedAreaYear = signal(new Date().getFullYear())
   policies = computed(() => [...this.store.state().capacityPolicies].sort((a:any,b:any)=>b.ano-a.ano))

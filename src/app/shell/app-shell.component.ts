@@ -66,9 +66,19 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
               </div>
             </div>
 
-            <span class="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-[10px] text-[12px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text-2)">
-              <app-icon name="shield-check" [size]="15" style="color:var(--gco-green-dark)"></app-icon>Opciones habilitadas según tus permisos
-            </span>
+            <div class="relative hidden md:block" data-menu>
+              <button type="button" (click)="roleOpen.set(!roleOpen())" class="inline-flex items-center gap-2 px-3 py-2 rounded-[10px] text-[12px] font-semibold" style="background:var(--gco-surface-2);border:1px solid var(--gco-border);color:var(--gco-text-2)">
+                <app-icon name="shield-check" [size]="15" style="color:var(--gco-green-dark)"></app-icon>
+                Ver como: {{ roleLabel[role()] }}
+                <app-icon name="chevron-down" [size]="13"></app-icon>
+              </button>
+              <div *ngIf="roleOpen()" class="absolute right-0 mt-1.5 w-64 py-2 pop" style="background:var(--gco-surface);border:1px solid var(--gco-border);border-radius:var(--gco-r-lg);box-shadow:var(--gco-sh-pop);z-index:45">
+                <div class="px-3 pb-2 text-[11px]" style="color:var(--gco-text-3)">Selecciona una vista habilitada para tu usuario</div>
+                <button *ngFor="let r of user().roles" type="button" (click)="changeRole(r)" class="fx w-full flex items-center justify-between px-3 py-2 text-sm hover:bg-[color:var(--gco-surface-2)]" [style.color]="r === role() ? 'var(--gco-green-dark)' : 'var(--gco-text)'">
+                  <span>{{ roleLabel[r] }}</span><app-icon *ngIf="r === role()" name="check" [size]="14"></app-icon>
+                </button>
+              </div>
+            </div>
 
             <span class="hidden md:inline-block w-px h-6 mx-1" style="background:var(--gco-border)"></span>
             <button type="button" (click)="notifOpen.set(true)" class="fx relative p-2 rounded-lg" style="color:var(--gco-text-2)">
@@ -138,12 +148,6 @@ const BOOT_FIELDS = ['Nombre', 'Cédula', 'Correo', 'Cargo', 'Área', 'Vicepresi
             </ng-container>
           </div>
 
-          <button *ngIf="role() === RoleEnum.ForPlus" type="button" (click)="administrationOpen.set(!administrationOpen())" class="peopleops-menu-btn mt-2" [class.peopleops-active]="activeKey() === 'administracion'">
-            <app-icon name="settings" [size]="18"></app-icon><span class="flex-1 text-left">Administración</span><app-icon [name]="administrationOpen() ? 'chevron-up' : 'chevron-down'" [size]="15"></app-icon>
-          </button>
-          <div *ngIf="role() === RoleEnum.ForPlus && administrationOpen()" class="peopleops-submenu">
-            <a routerLink="/administracion" [class.active]="activeKey() === 'administracion'"><app-icon name="gauge" [size]="14"></app-icon>Parámetros anuales de capacidad</a>
-          </div>
         </nav>
         <div class="px-6 py-6 text-white text-[26px] font-extrabold border-t border-white/20">sistecrédito</div>
       </div>

@@ -887,7 +887,7 @@ export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(_seq++).to
 /* ============================================================================
  * SEED — estado inicial simulado
  * ========================================================================== */
-export const SCHEMA = 15
+export const SCHEMA = 16
 
 function ev(
   id: string,

@@ -541,6 +541,7 @@ export class CalendarioComponent {
     const attendance = this.attendance().find((a:any) => a.eventId === event.id && a.userId === this.userId())
     const confirmationEnabled = this.store.isAttendanceConfirmationOpen(event.id)
     if (attendance?.estado === 'asistio' && attendance?.confirmadaPorParticipante) return 'asistencia_confirmada'
+    if ((event.model as any)?.demoConfirmacionSiempreActiva === true && this.isInvited(event) && !attendance?.confirmadaPorParticipante) return 'confirmar_asistencia'
     if (confirmationEnabled && enrollment && enrollment.estadoAsistencia === 'pendiente') return 'confirmar_asistencia'
     if (enrollment?.approvalState === 'rechazado' || enrollment?.estadoCupo === 'rechazado') return 'rechazada'
     if (enrollment?.approvalState === 'pendiente') return 'pendiente_aprobacion'
