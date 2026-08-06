@@ -76,6 +76,29 @@ export class PeopleTableComponent {
 
       <app-card class="p-5 mb-4" style="display:block"><app-event-lifecycle [event]="ev"></app-event-lifecycle></app-card>
 
+      <!-- Área promotora: gestión visible de la pieza desde el detalle del evento -->
+      <app-card *ngIf="isProm() && canManageEventPiece()" class="p-5 mb-4" style="display:block;border:2px solid #2563eb">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="text-xs font-extrabold uppercase" style="color:#2563eb">Acción del Área Promotora</div>
+            <h3 class="font-extrabold text-lg mt-1">Cargar pieza gráfica del evento</h3>
+            <p class="text-sm mt-1" style="color:var(--gco-text-2)">Esta opción está disponible desde <b>Mis eventos</b> mientras el evento esté en borrador, revisión, ajustes o aprobado por el Comité.</p>
+            <div class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-extrabold" [style.background]="$any(ev.model)?.piezaEvento ? 'var(--gco-green-soft)' : 'var(--gco-amber-soft)'" [style.color]="$any(ev.model)?.piezaEvento ? 'var(--gco-green-dark)' : '#92400e'">
+              {{ $any(ev.model)?.piezaEvento ? 'Pieza cargada: ' + $any(ev.model).piezaEvento.nombre : 'Pieza pendiente de cargar' }}
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-2 px-5 py-3 rounded-lg cursor-pointer text-sm font-extrabold text-white" style="background:#2563eb">
+              <app-icon name="upload" [size]="16"></app-icon>
+              {{ $any(ev.model)?.piezaEvento ? 'Reemplazar imagen' : 'Subir imagen del evento' }}
+              <input type="file" accept="image/png,image/jpeg,image/webp" class="hidden" (change)="uploadEventPiece($event)" />
+            </label>
+            <app-btn-soft *ngIf="$any(ev.model)?.piezaEvento" (clicked)="removeEventPiece()">Eliminar pieza</app-btn-soft>
+          </div>
+        </div>
+        <img *ngIf="$any(ev.model)?.piezaEvento?.urlTemporal" [src]="$any(ev.model).piezaEvento.urlTemporal" alt="Vista previa de la pieza" class="mt-4 w-full max-h-72 object-contain rounded-xl border" />
+      </app-card>
+
       <!-- Área promotora: consulta integral de evento finalizado -->
       <div *ngIf="isProm() && ['finalizado_satisfactorio','finalizado_no_satisfactorio'].includes(life().key)" class="space-y-4">
         <app-card class="p-6" style="display:block">
@@ -159,6 +182,22 @@ export class PeopleTableComponent {
       <!-- Área promotora: evento aplazado por For+ -->
       <app-card *ngIf="isProm() && life().key === 'aplazado'" class="p-6" style="display:block"><app-event-info [ev]="ev"></app-event-info><div class="mt-5 p-4 rounded-xl" style="background:var(--gco-amber-soft)"><b>Evento aplazado por For+</b><p class="text-sm mt-1">{{ ev.review?.observaciones || lastTraza(ev) || 'For+ registró un aplazamiento. Revisa la observación y ajusta la programación.' }}</p><div *ngIf="ev.review?.fechaConfirmada" class="mt-3 grid sm:grid-cols-2 gap-2 text-xs"><div class="rounded-lg bg-white p-3"><b>Fecha propuesta por For+</b><div class="mt-1">{{ ev.review?.fechaConfirmada }}</div></div><div class="rounded-lg bg-white p-3"><b>Hora propuesta</b><div class="mt-1">{{ $any(ev.model)?.horaPropuesta || 'Por confirmar' }}</div></div></div><div class="mt-4 rounded-lg border border-amber-300 bg-white p-3 text-sm"><b>Gestión del área promotora</b><p class="mt-1">Revisa la propuesta, ajusta el evento desde el formulario y reenvíalo a For+ para una nueva validación.</p></div></div><div class="flex gap-2 mt-5"><a [routerLink]="'/editar-evento/' + ev.id"><app-btn-soft>Ajustar evento</app-btn-soft></a><app-btn (clicked)="resubmit()">Reenviar a For+</app-btn></div></app-card>
 
+      <!-- Área promotora: aprobado por Comité, pendiente de publicación -->
+      <app-card *ngIf="isProm() && life().key === 'aprobado_publicado' && ['aprobado','aprobado_condicionado'].includes(ev.estado)" class="p-6 mb-4" style="display:block">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div>
+            <div class="text-xs font-extrabold uppercase" style="color:var(--gco-green-dark)">Decisión del Comité registrada</div><h3 class="font-extrabold text-lg mt-1">Evento aprobado y pendiente de publicación</h3>
+            <p class="text-sm mt-1" style="color:var(--gco-text-2)">El Área Promotora debe publicar el evento para hacerlo visible a los colaboradores y habilitar la gestión de inscripción o participación.</p>
+            <div class="mt-3 inline-flex rounded-full px-3 py-1 text-xs font-extrabold" [style.background]="$any(ev.model)?.piezaEvento ? 'var(--gco-green-soft)' : 'var(--gco-amber-soft)'" [style.color]="$any(ev.model)?.piezaEvento ? 'var(--gco-green-dark)' : '#92400e'">
+              {{ $any(ev.model)?.piezaEvento ? 'Pieza gráfica lista para publicar' : 'No se puede publicar: falta la pieza gráfica' }}
+            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <app-btn [disabled]="!$any(ev.model)?.piezaEvento" (clicked)="publishEvent()">Publicar evento</app-btn><div *ngIf="!$any(ev.model)?.piezaEvento" class="text-xs font-bold mt-2" style="color:var(--gco-red)">Debes subir la imagen del evento para habilitar la publicación.</div>
+          </div>
+        </div>
+      </app-card>
+
       <!-- Área promotora: en inscripción -->
       <app-card *ngIf="isProm() && life().key === 'aprobado_en_inscripcion'" class="p-6" style="display:block">
         <div class="flex flex-wrap justify-between gap-3 mb-5"><div><h3 class="font-extrabold">Personas inscritas</h3><p class="text-sm">Aprueba cupos, rechaza o solicita aprobación simultánea a uno o varios líderes del Directorio Activo.</p></div><div class="flex flex-wrap gap-2"><app-btn-soft icon="download" (clicked)="exportEnrollments()">Descargar inscritos en Excel</app-btn-soft><app-btn-soft (clicked)="closeInscripciones()">Cerrar inscripciones</app-btn-soft></div></div>
@@ -182,7 +221,7 @@ export class PeopleTableComponent {
 
       <!-- Área promotora: asistencia / cierre -->
       <app-card *ngIf="isProm() && ['aprobado_pendiente_asistencia','aprobado_pendiente_cierre'].includes(life().key)" class="p-6" style="display:block">
-        <div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold">Ejecución y asistencia</h3><p class="text-sm mt-1">La lista se precarga con las personas aprobadas o definidas desde el formulario. Puedes gestionarla manualmente, complementar la lista con un Excel o agregar personas desde el Directorio Activo.</p></div><div class="flex flex-wrap items-center gap-2"><span class="rounded-full px-3 py-1 text-xs font-bold" [style.background]="confirmationEnabled() ? 'var(--gco-green-soft)' : 'var(--gco-surface-2)'">{{ confirmationEnabled() ? 'Confirmación habilitada' : 'Confirmación deshabilitada' }}</span><app-btn-soft (clicked)="toggleConfirmation()">{{ confirmationEnabled() ? 'Deshabilitar confirmación' : 'Habilitar confirmación' }}</app-btn-soft></div></div>
+        <div class="flex flex-wrap items-start justify-between gap-3"><div><h3 class="font-extrabold">Ejecución y asistencia por sesión</h3><p class="text-sm mt-1">La lista se precarga con las personas aprobadas o definidas desde el formulario. Puedes gestionarla manualmente, complementar la lista con un Excel o agregar personas desde el Directorio Activo.</p></div><div class="flex flex-wrap items-end gap-2"><label class="block min-w-[230px]"><span class="block text-[11px] font-bold mb-1">Sesión</span><select class="in" [value]="selectedAttendanceSession()" (change)="attendanceSession.set($any($event.target).value)"><option *ngFor="let ses of finalSessions()" [value]="sessionKey(ses)">{{ ses.nombre || 'Sesión' }} · {{ ses.fecha }}</option></select></label><span class="rounded-full px-3 py-1 text-xs font-bold" [style.background]="confirmationEnabled() ? 'var(--gco-green-soft)' : 'var(--gco-surface-2)'">{{ confirmationEnabled() ? 'Confirmación habilitada' : 'Confirmación deshabilitada' }}</span><app-btn-soft (clicked)="toggleConfirmation()">{{ confirmationEnabled() ? 'Deshabilitar confirmación' : 'Habilitar confirmación' }}</app-btn-soft></div></div>
         <div class="grid lg:grid-cols-3 gap-3 my-5">
           <div class="rounded-xl border p-4"><b class="text-sm">1. Descargar plantilla</b><p class="text-xs mt-1 mb-3">Incluye como mínimo la columna <b>Correo</b>.</p><app-btn-soft icon="download" (clicked)="downloadAttendanceTemplate()">Descargar plantilla Excel</app-btn-soft></div>
           <div class="rounded-xl border p-4"><b class="text-sm">2. Complementar asistencia con Excel</b><p class="text-xs mt-1 mb-3">El sistema conserva las personas precargadas, identifica los correos existentes y agrega únicamente personas nuevas.</p><input type="file" accept=".xlsx,.xls,.csv" class="text-xs w-full" (change)="uploadAttendance($event)" /><div *ngIf="attendanceFile()" class="mt-2 text-xs font-bold">Archivo cargado: {{ attendanceFile() }}</div></div>
@@ -218,6 +257,7 @@ export class EventDetailComponent {
   cargoFilter = signal('todos')
   attendanceFile = signal('')
   directoryUser = signal('')
+  attendanceSession = signal('')
 
   private id = signal('')
   constructor(private store: GcoStore, route: ActivatedRoute) { route.paramMap.subscribe((p) => this.id.set(p.get('id') || '')) }
@@ -282,10 +322,38 @@ export class EventDetailComponent {
   closureOwner() { const id = this.ev()?.cierre?.registradoPor || ''; return USERS[id]?.nombre || id || '—' }
   toggleSel = (id: string, checked: boolean) => this.selected.update((s) => (checked ? [...s, id] : s.filter((x) => x !== id)))
   userOf(en: any) { return USERS[en.userId] || {} }
-  attOf(userId: string) { return this.attendance().find((a) => a.userId === userId) }
+  sessionKey = (s:any) => s.id || s.nombre || 'principal'
+  selectedAttendanceSession = computed(() => this.attendanceSession() || (this.finalSessions()[0] ? this.sessionKey(this.finalSessions()[0]) : 'principal'))
+  attOf(userId: string) { return this.attendance().find((a) => a.userId === userId && a.sessionId === this.selectedAttendanceSession()) }
   lastTraza(ev: GcoEvent) { return ev.traza.at(-1)?.comentario }
   private flash(x: string) { this.toast.set(x); setTimeout(() => this.toast.set(''), 2500) }
   setMode(m: 'ajustes' | 'rechazar' | 'aplazar') { this.decisionMode.set(m); this.decisionObs.set(''); if (m === 'aplazar') { this.postponeDate.set(''); this.postponeTime.set('') } }
+
+  canManageEventPiece = computed(() => {
+    const e = this.ev()
+    return !!e && ['borrador','enviado','en_revision','ajustado','pendiente_priorizacion','devuelto','aprobado','aprobado_condicionado'].includes(e.estado)
+  })
+  uploadEventPiece(event: Event) {
+    const file = (event.target as HTMLInputElement).files?.[0]
+    if (!file) return
+    if (!file.type.startsWith('image/')) { this.flash('Selecciona un archivo de imagen válido.'); return }
+    const reader = new FileReader()
+    reader.onload = () => {
+      this.store.updateEventPiece(this.ev()!.id, this.actor(), { id: `PIE-${Date.now()}`, nombre: file.name, tipo: file.type, tamano: file.size, urlTemporal: String(reader.result || ''), fechaCarga: new Date().toISOString(), cargadoPor: this.actor(), estadoValidacion: 'valido' })
+      this.flash('Pieza gráfica guardada en el evento.')
+    }
+    reader.readAsDataURL(file)
+    ;(event.target as HTMLInputElement).value = ''
+  }
+  removeEventPiece() { this.store.updateEventPiece(this.ev()!.id, this.actor(), null); this.flash('Pieza gráfica eliminada.') }
+  publishEvent() {
+    const e = this.ev()
+    if (!e) return
+    if (!(e.model as any)?.piezaEvento) { this.flash('Debes cargar la pieza gráfica antes de publicar.'); return }
+    if (!['aprobado','aprobado_condicionado'].includes(e.estado)) { this.flash('El evento debe estar aprobado por el Comité antes de publicarse.'); return }
+    this.store.setEventOperationalStatus(e.id, 'publicado', this.actor(), 'Publicado por el Área Promotora después de la aprobación del Comité')
+    this.flash('Evento publicado correctamente.')
+  }
 
   approveEvent() { const e = this.ev()!; this.store.decideEvent(e.id, 'aprobado', this.actor(), { comentario: 'Aprobado por For+', review: { periodoEjecucion: e.periodo } }); this.flash('Evento aprobado.') }
   confirmDecision() {
@@ -320,10 +388,10 @@ export class EventDetailComponent {
   downloadAttendanceTemplate() { this.exportXls('Plantilla_asistencia.xls', 'Asistencia', ['Correo','Asistió (Sí/No)','Minutos asistidos','Observaciones'], [['persona@sistecredito.com','Sí','120','']]) }
   uploadAttendance(ev: Event) { const f=(ev.target as HTMLInputElement).files?.[0]; if(!f)return; this.attendanceFile.set(f.name); this.approved().forEach((x:any,i:number)=>this.store.recordAttendance(this.ev()!.id,x.userId,i%4===3?'no_asistio':'asistio',this.actor(),i%4===3?0:120)); const extra=Object.values(USERS).find((u:any)=>!this.approved().some((x:any)=>x.userId===u.id)); if(extra)this.store.recordAttendance(this.ev()!.id,(extra as any).id,'asistio',this.actor(),90); this.flash('Excel procesado: se conservaron las personas precargadas y solo se agregaron correos nuevos.') }
   addDirectoryUser() { const id=this.directoryUser(); if (!id) { this.flash('Selecciona una persona.'); return } this.store.addConfirmedAttendee(this.ev()!.id, id, this.actor()); this.directoryUser.set(''); this.flash('Persona agregada por el área promotora y registrada con asistencia confirmada.') }
-  record(userId: string, estado: any, min: number) { this.store.recordAttendance(this.ev()!.id, userId, estado, this.actor(), min) }
-  confirmationEnabled = computed(() => !!this.ev() && this.store.isAttendanceConfirmationOpen(this.ev()!.id))
-  toggleConfirmation() { this.store.setAttendanceConfirmation(this.ev()!.id, !this.confirmationEnabled(), this.actor()); this.flash(this.confirmationEnabled() ? 'Confirmación de asistencia habilitada.' : 'Confirmación de asistencia deshabilitada.') }
-  closeConfirmation() { this.store.finalizeAttendanceConfirmation(this.ev()!.id, this.actor()); this.flash('Confirmación cerrada. Las personas pendientes se registraron como no asistentes.') }
+  record(userId: string, estado: any, min: number) { this.store.recordAttendance(this.ev()!.id, userId, estado, this.actor(), min, this.selectedAttendanceSession()) }
+  confirmationEnabled = computed(() => !!this.ev() && this.store.isAttendanceConfirmationOpen(this.ev()!.id, this.selectedAttendanceSession()))
+  toggleConfirmation() { this.store.setAttendanceConfirmation(this.ev()!.id, !this.confirmationEnabled(), this.actor(), this.selectedAttendanceSession()); this.flash(this.confirmationEnabled() ? 'Confirmación de la sesión habilitada.' : 'Confirmación de la sesión deshabilitada.') }
+  closeConfirmation() { this.store.finalizeAttendanceConfirmation(this.ev()!.id, this.actor(), this.selectedAttendanceSession()); this.flash('Confirmación de la sesión cerrada. Las personas pendientes se registraron como no asistentes.') }
   closeOk() { this.store.registerEventClosure(this.ev()!.id, this.actor(), 'satisfactorio', this.obs() || 'Evento ejecutado con éxito'); this.flash('Evento cerrado con éxito.') }
   closeBad() { this.store.registerEventClosure(this.ev()!.id, this.actor(), 'no_satisfactorio', this.obs() || 'Resultado no satisfactorio'); this.flash('Evento cerrado sin éxito.') }
 }

@@ -325,7 +325,7 @@ function itemFromEvent(event: GcoEvent, index: number, visibleMonth: Date): Cale
               <p class="text-sm" style="color:var(--gco-text-2)">{{ modelText(selected().id, 'descripcion', 'Consulta la fecha, modalidad y condiciones antes de inscribirte.') }}</p>
             </div>
             <div *ngIf="sessionsOf(selected().id).length">
-              <p class="font-bold text-sm mb-2">Selecciona la sesión</p>
+              <p class="font-bold text-sm mb-2">Selecciona la sesión para inscribirte o confirmar asistencia</p>
               <div class="space-y-2">
                 <label *ngFor="let session of sessionsOf(selected().id)" class="flex items-start gap-2 rounded-lg border p-3 text-sm" style="border-color:var(--gco-border)">
                   <input type="checkbox" [checked]="selectedSessions().includes(sessionId(session))" (change)="toggleSession(sessionId(session), $any($event.target).checked)" />
@@ -590,7 +590,10 @@ export class CalendarioComponent {
   }
   confirmAttendance() {
     const s = this.selected(); if (!s) return
-    const ok = this.store.confirmOwnAttendance(s.id, this.userId(), this.userId())
+    const sessions = this.sessionsOf(s.id)
+    if (sessions.length > 1 && this.selectedSessions().length !== 1) { this.feedback.set('Selecciona una sola sesión para confirmar tu asistencia.'); return }
+    const sessionId = this.selectedSessions()[0] || (sessions[0] ? this.sessionId(sessions[0]) : undefined)
+    const ok = this.store.confirmOwnAttendance(s.id, this.userId(), this.userId(), sessionId)
     this.feedback.set(ok ? 'Tu asistencia quedó confirmada.' : 'La confirmación de asistencia no está habilitada para este evento.')
   }
   enrollSelected() {

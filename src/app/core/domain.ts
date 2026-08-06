@@ -217,6 +217,7 @@ export interface User {
 }
 
 export interface EventSession {
+  id?: string
   nombre: string
   fecha: string
   ini: string
@@ -887,7 +888,7 @@ export const uid = (p: string) => `${p}-${Date.now().toString(36)}-${(_seq++).to
 /* ============================================================================
  * SEED — estado inicial simulado
  * ========================================================================== */
-export const SCHEMA = 17
+export const SCHEMA = 19
 
 function ev(
   id: string,
@@ -1025,6 +1026,7 @@ export function seed(): GcoState {
       ev("EVT-2026-0132", "Sensibilización inclusión", "Sostenibilidad y RS", "sensibilizacion", "inscripciones_abiertas", false, { createdBy:"valeria", fecha: "2026-08-24", model: { obligatorio: false, objetivo: "Fortalecer prácticas de inclusión y respeto.", descripcion: "Sensibilización sobre inclusión y respeto en el entorno laboral.", piezaEvento: { id:"PIE-132", nombre:"inclusion.jpg", tipo:"image/jpeg", tamano:205000, urlTemporal:"/placeholder.jpg", fechaCarga:"2026-07-15", cargadoPor:"carolina", estadoValidacion:"valido" } } }),
       ev("EVT-2026-0170", "Otra actividad: Feria de comunidades", "Vía Jay / Agilismo", "otras", "inscripciones_abiertas", false, { createdBy:"valeria", fecha: "2026-08-27", model: { obligatorio: false, tipoOtro: "Feria de comunidades", objetivo: "Conectar comunidades internas y compartir iniciativas.", descripcion: "Encuentro abierto de comunidades internas.", piezaEvento: { id:"PIE-170", nombre:"feria-comunidades.jpg", tipo:"image/jpeg", tamano:240000, urlTemporal:"/placeholder.jpg", fechaCarga:"2026-07-15", cargadoPor:"carolina", estadoValidacion:"valido" } } }),
       ev("EVT-2026-0171", "Taller crítico de riesgos", "Riesgos Corporativos", "corporativa", "en_revision", true),
+      ev("EVT-2026-0190", "Evento aprobado pendiente de publicación", "For+ / Formación", "corporativa", "aprobado", false, { createdBy:"carolina", fecha:"2026-09-12", periodo:"Septiembre 2026", review:{ decision:"aprobado", observaciones:"Aprobado por el Comité de Capacidad Organizacional." }, model:{ obligatorio:false, requiereInscripcion:true, objetivo:"Demostrar el flujo de publicación posterior a la aprobación del Comité.", descripcion:"Evento aprobado sin pieza gráfica. El botón Publicar evento debe permanecer bloqueado hasta cargar la imagen." } }),
       ev("EVT-2026-0172", "Taller de servicio al cliente", "Operaciones", "voluntaria", "inscripciones_cerradas", false, { fecha:"2026-08-22", model:{ obligatorio:false, objetivo:"Fortalecer habilidades de servicio.", descripcion:"Taller práctico de atención al cliente.", requiereInscripcion:true, piezaEvento:{id:"PIE-172",nombre:"servicio.jpg",tipo:"image/jpeg",tamano:180000,urlTemporal:"/placeholder.jpg",fechaCarga:"2026-07-15",cargadoPor:"carolina",estadoValidacion:"valido"}} }),
       ev("EVT-2026-0173", "Actualización de procesos", "Operaciones", "corporativa", "cupos_asignados", false, { fecha:"2026-08-28", model:{ obligatorio:true, invitadosIds:["daniel","sandra"], invitadosCorreos:["daniel.marin@sistecredito.com","sandra.roldan@sistecredito.com"], objetivo:"Actualizar procesos operativos.", descripcion:"Espacio obligatorio de actualización.", requiereInscripcion:true, piezaEvento:{id:"PIE-173",nombre:"procesos.jpg",tipo:"image/jpeg",tamano:190000,urlTemporal:"/placeholder.jpg",fechaCarga:"2026-07-15",cargadoPor:"carolina",estadoValidacion:"valido"}} }),
       ev("EVT-2026-0128", "Encuentro de cultura", "Talento Humano", "sensibilizacion", "en_ejecucion", false, { createdBy:"valeria", fecha:"2026-07-18", periodo:"Julio 2026", model:{ obligatorio:false, objetivo:"Fortalecer la cultura organizacional.", descripcion:"Encuentro de cultura.", piezaEvento:{id:"PIE-128",nombre:"cultura.jpg",tipo:"image/jpeg",tamano:190000,urlTemporal:"/placeholder.jpg",fechaCarga:"2026-06-15",cargadoPor:"carolina",estadoValidacion:"valido"}} }),

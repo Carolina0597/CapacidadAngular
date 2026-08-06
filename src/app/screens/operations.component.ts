@@ -401,7 +401,7 @@ export class PersonalCapacityDashboardComponent {
           <line *ngFor="let y of grid" x1="6" x2="97" [attr.y1]="y" [attr.y2]="y" stroke="#e5e7eb" stroke-width=".65"/>
           <polyline [attr.points]="vm().invitedPoints" fill="none" stroke="#2563eb" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
           <polyline [attr.points]="vm().attendeePoints" fill="none" stroke="#16a34a" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
-          <g *ngFor="let p of vm().chartPoints" (click)="selectedMonth.set(p.month)" (mouseenter)="hoveredMonth.set(p.month)" (mouseleave)="hoveredMonth.set(null)" style="cursor:pointer">
+          <g *ngFor="let p of vm().chartPoints" (click)="selectMonth(p.month)" (mouseenter)="hoveredMonth.set(p.month)" (mouseleave)="hoveredMonth.set(null)" style="cursor:pointer">
             <circle [attr.cx]="p.cx" [attr.cy]="p.iy" r="2" fill="#2563eb"/><circle [attr.cx]="p.cx" [attr.cy]="p.ay" r="2" fill="#16a34a"/>
             <circle *ngIf="selectedMonth()===p.month" [attr.cx]="p.cx" cy="31" r="4" fill="none" stroke="#0f2747" stroke-width=".8"/>
             <text [attr.x]="p.cx" y="61" text-anchor="middle" font-size="3.8" [attr.fill]="selectedMonth()===p.month ? '#0f2747' : '#64748b'" font-weight="700">{{ p.label }}</text>
@@ -421,13 +421,86 @@ export class PersonalCapacityDashboardComponent {
       <app-card class="p-5" style="display:block"><h3 class="font-extrabold text-lg">Lectura de {{ vm().selected.label }}</h3><div class="grid grid-cols-2 gap-3 mt-4"><app-kpi label="Eventos creados" [value]="''+vm().selected.events.length"></app-kpi><app-kpi label="Participación" [value]="vm().selected.attendancePct+'%'"></app-kpi><app-kpi label="Invitados" [value]="''+vm().selected.invited"></app-kpi><app-kpi label="Asistentes" [value]="''+vm().selected.attendees"></app-kpi></div><div class="rounded-xl p-3 mt-4 text-xs" [style.background]="vm().selected.attendancePct >= 80 ? 'var(--gco-green-soft)' : 'var(--gco-amber-soft)'">{{ vm().selected.reading }}</div></app-card>
     </div>
 
-    <app-card class="p-5" style="display:block">
-      <div><h3 class="font-extrabold text-lg">Resultado de los eventos de {{ vm().selected.label }}</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Compara convocatoria, asistencia y ocupación de cupos por cada evento creado por el área.</p></div>
-      <div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th *ngFor="let h of eventHeaders" class="p-3 text-left">{{ h }}</th></tr></thead><tbody><tr *ngFor="let e of vm().selected.eventRows" class="border-t"><td class="p-3"><b>{{ e.name }}</b><div class="text-[11px]" style="color:var(--gco-text-3)">{{ e.status }}</div></td><td class="p-3">{{ e.invited }}</td><td class="p-3">{{ e.attendees }}</td><td class="p-3"><b>{{ e.attendancePct }}%</b></td><td class="p-3">{{ e.capacity }}</td><td class="p-3 font-semibold" [style.color]="e.capacityTone">{{ e.capacityReading }}</td></tr></tbody></table><div *ngIf="!vm().selected.eventRows.length" class="py-8 text-center text-sm" style="color:var(--gco-text-3)">No hay eventos del área en este mes.</div></div>
+
+
+
+    <app-card class="p-5 mb-4" style="display:block">
+      <div><h3 class="font-extrabold text-lg">Resultado de los eventos de {{ vm().selected.label }}</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">Haz clic en un evento para filtrar el detalle de colaboradores de la tabla inferior.</p></div>
+      <div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th *ngFor="let h of eventHeaders" class="p-3 text-left">{{ h }}</th></tr></thead><tbody><tr *ngFor="let e of vm().selected.eventRows" class="border-t cursor-pointer" [style.background]="selectedComplianceEvent()===e.id ? 'var(--gco-blue-soft)' : 'transparent'" (click)="selectComplianceEvent(e.id)"><td class="p-3"><b>{{ e.name }}</b><div class="text-[11px]" style="color:var(--gco-text-3)">{{ e.status }}</div></td><td class="p-3">{{ e.invited }}</td><td class="p-3">{{ e.attendees }}</td><td class="p-3"><b>{{ e.attendancePct }}%</b></td><td class="p-3">{{ e.capacity }}</td><td class="p-3 font-semibold" [style.color]="e.capacityTone">{{ e.capacityReading }}</td></tr></tbody></table><div *ngIf="!vm().selected.eventRows.length" class="py-8 text-center text-sm" style="color:var(--gco-text-3)">No hay eventos del área en este mes.</div></div>
+    </app-card>
+
+    <app-card class="p-5" style="display:block;border:2px solid #16a34a">
+      <div class="flex flex-col gap-4">
+        <div class="flex flex-col lg:flex-row lg:items-start justify-between gap-3">
+          <div><h3 class="font-extrabold text-lg">Avance de cumplimiento de programas</h3><p class="text-xs mt-1" style="color:var(--gco-text-3)">El mes se sincroniza con la gráfica. Al seleccionar un evento en la tabla superior, este detalle se filtra automáticamente.</p></div>
+          <button class="px-4 py-2.5 rounded-xl text-white font-bold text-sm" style="background:var(--gco-green)" (click)="exportComplianceExcel()">Descargar Excel consolidado</button>
+        </div>
+        <div class="grid sm:grid-cols-2 xl:grid-cols-5 gap-2 w-full">
+          <select class="in" [value]="compliancePerson()" (change)="compliancePerson.set($any($event.target).value)"><option value="todas">Todas las personas</option><option *ngFor="let x of vm().compliancePeople" [value]="x">{{ x }}</option></select>
+          <select class="in" [value]="complianceOrgArea()" (change)="complianceOrgArea.set($any($event.target).value)"><option value="todas">Todas las áreas</option><option *ngFor="let x of vm().complianceAreas" [value]="x">{{ x }}</option></select>
+          <select class="in" [value]="complianceRole()" (change)="complianceRole.set($any($event.target).value)"><option value="todos">Todos los cargos</option><option *ngFor="let x of vm().complianceRoles" [value]="x">{{ x }}</option></select>
+          <select class="in" [value]="complianceProgram()" (change)="complianceProgram.set($any($event.target).value)"><option value="todos">Todos los programas</option><option *ngFor="let x of vm().compliancePrograms" [value]="x">{{ x }}</option></select>
+          <button *ngIf="selectedComplianceEvent()!=='todos'" class="in text-left font-semibold" (click)="selectedComplianceEvent.set('todos')">Quitar filtro de evento</button>
+        </div>
+      </div>
+      <div class="mt-3 text-xs font-semibold" style="color:var(--gco-text-2)">Mes aplicado: {{ vm().selected.label }} {{ selectedYear() }} <span *ngIf="vm().selectedComplianceEventName">· Evento: {{ vm().selectedComplianceEventName }}</span></div>
+      <div class="overflow-x-auto mt-4"><table class="w-full text-sm"><thead><tr style="background:var(--gco-surface-2)"><th class="p-3 text-left">Persona</th><th class="p-3 text-left">Área</th><th class="p-3 text-left">Cargo</th><th class="p-3 text-left">Programa</th><th class="p-3 text-left">Fecha del evento</th><th class="p-3 text-left">Horas proyectadas</th><th class="p-3 text-left">Horas consumidas</th><th class="p-3 text-left">Cumplimiento</th></tr></thead><tbody><tr *ngFor="let r of vm().visibleComplianceRows" class="border-t"><td class="p-3 font-bold">{{ r.person }}</td><td class="p-3">{{ r.area }}</td><td class="p-3">{{ r.role }}</td><td class="p-3">{{ r.program }}</td><td class="p-3">{{ r.eventDate }}</td><td class="p-3">{{ r.projected.toFixed(1) }} h</td><td class="p-3">{{ r.consumed.toFixed(1) }} h</td><td class="p-3"><b>{{ r.compliancePct }}%</b></td></tr></tbody></table><div *ngIf="!vm().complianceRows.length" class="py-8 text-center text-sm" style="color:var(--gco-text-3)">No hay colaboradores para el mes, evento o filtros seleccionados.</div></div>
+      <div *ngIf="vm().complianceRows.length > 8" class="flex justify-center mt-4">
+        <button class="px-4 py-2 rounded-xl border font-semibold text-sm" (click)="showAllCompliance.set(!showAllCompliance())">{{ showAllCompliance() ? 'Ver menos' : 'Ver más (' + (vm().complianceRows.length - 8) + ')' }}</button>
+      </div>
+    </app-card>
+
+    <app-card class="p-5 mt-4" style="display:block">
+      <div class="flex flex-col gap-4">
+        <div>
+          <h3 class="font-extrabold text-lg">Top de personas invitadas y asistentes</h3>
+          <p class="text-xs mt-1" style="color:var(--gco-text-3)">Identifica a las personas que más invita el Área Promotora y a quienes registran mayor asistencia. El resultado se sincroniza con el mes seleccionado en la gráfica.</p>
+        </div>
+        <div class="grid sm:grid-cols-2 xl:grid-cols-4 gap-2">
+          <select class="in" [value]="rankingVp()" (change)="rankingVp.set($any($event.target).value)"><option value="todas">Todas las VP</option><option *ngFor="let x of vm().rankingVps" [value]="x">{{ x }}</option></select>
+          <select class="in" [value]="rankingArea()" (change)="rankingArea.set($any($event.target).value)"><option value="todas">Todas las áreas</option><option *ngFor="let x of vm().rankingAreas" [value]="x">{{ x }}</option></select>
+          <select class="in" [value]="rankingRole()" (change)="rankingRole.set($any($event.target).value)"><option value="todos">Todos los cargos</option><option *ngFor="let x of vm().rankingRoles" [value]="x">{{ x }}</option></select>
+          <select class="in" [value]="rankingPerson()" (change)="rankingPerson.set($any($event.target).value)"><option value="todas">Todas las personas</option><option *ngFor="let x of vm().rankingPeople" [value]="x">{{ x }}</option></select>
+        </div>
+        <div class="grid xl:grid-cols-2 gap-5">
+          <div>
+            <h4 class="font-bold mb-3">Personas más invitadas</h4>
+            <div *ngFor="let r of vm().visibleTopInvited; let i=index" class="mb-4">
+              <div class="flex items-center gap-3 text-sm"><span class="w-7 h-7 rounded-lg grid place-items-center text-white text-xs font-bold bg-blue-600">{{ i+1 }}</span><span class="flex-1 font-semibold">{{ r.person }}</span><b>{{ r.invited }} invitación(es)</b></div>
+              <div class="ml-10 mt-2 h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-blue-500" [style.width.%]="r.invitedWidth"></div></div>
+              <div class="ml-10 mt-1 text-[10px]" style="color:var(--gco-text-3)">{{ r.vp }} · {{ r.area }} · {{ r.role }}</div>
+            </div>
+            <div *ngIf="!vm().topInvited.length" class="py-6 text-center text-sm" style="color:var(--gco-text-3)">No hay invitaciones para los filtros seleccionados.</div>
+            <div *ngIf="vm().topInvited.length > 5" class="flex justify-center mt-2"><button class="px-4 py-2 rounded-xl border font-semibold text-sm" (click)="showAllInvited.set(!showAllInvited())">{{ showAllInvited() ? 'Ver menos' : 'Ver más (' + (vm().topInvited.length - 5) + ')' }}</button></div>
+          </div>
+          <div>
+            <h4 class="font-bold mb-3">Personas con mayor asistencia</h4>
+            <div *ngFor="let r of vm().visibleTopAttended; let i=index" class="mb-4">
+              <div class="flex items-center gap-3 text-sm"><span class="w-7 h-7 rounded-lg grid place-items-center text-white text-xs font-bold bg-green-600">{{ i+1 }}</span><span class="flex-1 font-semibold">{{ r.person }}</span><b>{{ r.attended }} asistencia(s)</b></div>
+              <div class="ml-10 mt-2 h-3 rounded-full bg-slate-100 overflow-hidden"><div class="h-full rounded-full bg-green-500" [style.width.%]="r.attendedWidth"></div></div>
+              <div class="ml-10 mt-1 text-[10px]" style="color:var(--gco-text-3)">{{ r.vp }} · {{ r.area }} · {{ r.role }}</div>
+            </div>
+            <div *ngIf="!vm().topAttended.length" class="py-6 text-center text-sm" style="color:var(--gco-text-3)">No hay asistencias para los filtros seleccionados.</div>
+            <div *ngIf="vm().topAttended.length > 5" class="flex justify-center mt-2"><button class="px-4 py-2 rounded-xl border font-semibold text-sm" (click)="showAllAttended.set(!showAllAttended())">{{ showAllAttended() ? 'Ver menos' : 'Ver más (' + (vm().topAttended.length - 5) + ')' }}</button></div>
+          </div>
+        </div>
+      </div>
     </app-card>`,
 })
 export class PromoterCapacityDashboardComponent {
   readonly inputStyle = inputStyle
+  compliancePerson = signal('todas')
+  complianceOrgArea = signal('todas')
+  complianceRole = signal('todos')
+  complianceProgram = signal('todos')
+  rankingVp = signal('todas')
+  rankingArea = signal('todas')
+  rankingRole = signal('todos')
+  rankingPerson = signal('todas')
+  showAllCompliance = signal(false)
+  showAllInvited = signal(false)
+  showAllAttended = signal(false)
+  selectedComplianceEvent = signal('todos')
   selectedArea = signal('')
   selectedMonth = signal(PERIOD_MONTH['Agosto'] || '08')
   hoveredMonth = signal<string|null>(null)
@@ -437,18 +510,28 @@ export class PromoterCapacityDashboardComponent {
   closeHelp = () => this.help.set(false)
   grid = [12, 25, 38, 51]
   eventHeaders = ['Evento', 'Invitados', 'Asistentes', '% participación', 'Cupos', 'Lectura de ocupación']
+  selectMonth(month: string) { this.selectedMonth.set(month); this.selectedComplianceEvent.set('todos') }
+  selectComplianceEvent(id: string) { this.selectedComplianceEvent.set(this.selectedComplianceEvent() === id ? 'todos' : id) }
   constructor(public store: GcoStore) { this.selectedArea.set(this.promoterAreas()[0] || 'For+ / Formación') }
+  exportComplianceExcel() {
+    const rows=this.vm().complianceData
+    const headers=['Persona','Área','Cargo','Programa','Evento','Fecha del evento','Horas proyectadas','Horas consumidas','Cumplimiento','Invitado','Participó']
+    const body=rows.map((r:any)=>[r.person,r.area,r.role,r.program,r.eventName,r.eventDate,r.projected.toFixed(1),r.consumed.toFixed(1),`${r.compliancePct}%`,'Sí',r.attended?'Sí':'No'])
+    const esc=(v:any)=>String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    const html=`<html><head><meta charset="utf-8"></head><body><table><thead><tr>${headers.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${body.map((r:any[])=>`<tr>${r.map(v=>`<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></body></html>`
+    const a=document.createElement('a'); a.href=URL.createObjectURL(new Blob([html],{type:'application/vnd.ms-excel;charset=utf-8'})); a.download=`radiografia-area-promotora-${this.selectedYear()}.xls`; a.click(); URL.revokeObjectURL(a.href)
+  }
   promoterAreas = computed(() => { const s=this.store.state(); const user=USERS[s.session.userId]; const approved=s.accessRequests.filter((r:any)=>r.solicitante===user?.nombre&&r.estado==='aprobada').map((r:any)=>r.comunidad); const eventAreas=s.events.map((e:any)=>e.areaPromotora||e.area).filter(Boolean); return Array.from(new Set([user?.area,...approved,...eventAreas,'Bienestar','Makers / Nexus'].filter(Boolean))) as string[] })
   vm = computed(() => {
     const s=this.store.state(), user=USERS[s.session.userId]
     const area=this.selectedArea() || this.promoterAreas()[0] || user?.area || 'For+ / Formación'
     const year=this.selectedYear()
-    const ownEvents=s.events.filter((e:any)=> (e.area===area || e.areaPromotora===area) && (e.createdBy===s.session.userId || !e.createdBy || s.session.role===Role.ForPlus) && (!e.fecha || Number(e.fecha.slice(0,4))===year))
+    const ownEvents=s.events.filter((e:any)=> (e.area===area || e.areaPromotora===area || (e.model as any)?.areasPromotoras?.includes?.(area)) && (!e.fecha || Number(e.fecha.slice(0,4))===year))
     const annualGoal=s.promoterAreaCapacities.find((x:any)=>x.area===area&&x.ano===year)?.horasProyectadasAnuales || 0
     const monthlyGoal=annualGoal/12
     const months=MONTH_META.map(([month,label])=>{
       const events=ownEvents.filter((e:any)=>(e.fecha?.slice(5,7)||PERIOD_MONTH[(e.periodo||'').split(' ')[0]])===month)
-      const eventRows=events.map((e:any)=>{ const enrollmentCount=s.enrollments.filter((x:any)=>x.eventId===e.id&&x.estadoInscripcion!=='cancelado').length; const invited=Number(e.publicoObjetivo || e.cupos || enrollmentCount || 0); const attendees=s.attendance.filter((a:any)=>a.eventId===e.id&&['asistio','parcial','Asistió'].includes(a.estado)).length; const cupos=Number(e.cupos||0); const diff=cupos?attendees-cupos:0; return {name:e.nombre,status:ES[e.estado as EventStatus]?.[0] || e.estado,invited,attendees,attendancePct:pct(attendees,invited),capacity:cupos||'Sin límite',capacityReading:!cupos?'Evento sin límite de cupos':diff===0?'Ocupación exacta':diff>0?`${diff} por encima del cupo`:`${Math.abs(diff)} cupos sin utilizar`,capacityTone:!cupos?'var(--gco-text-2)':diff>0?'var(--gco-red)':diff<0?'var(--gco-amber)':'var(--gco-green-dark)'} })
+      const eventRows=events.map((e:any)=>{ const enrollmentCount=s.enrollments.filter((x:any)=>x.eventId===e.id&&x.estadoInscripcion!=='cancelado').length; const invited=Number(e.publicoObjetivo || e.cupos || enrollmentCount || 0); const attendees=s.attendance.filter((a:any)=>a.eventId===e.id&&['asistio','parcial','Asistió'].includes(a.estado)).length; const cupos=Number(e.cupos||0); const diff=cupos?attendees-cupos:0; return {id:e.id,name:e.nombre,status:ES[e.estado as EventStatus]?.[0] || e.estado,invited,attendees,attendancePct:pct(attendees,invited),capacity:cupos||'Sin límite',capacityReading:!cupos?'Evento sin límite de cupos':diff===0?'Ocupación exacta':diff>0?`${diff} por encima del cupo`:`${Math.abs(diff)} cupos sin utilizar`,capacityTone:!cupos?'var(--gco-text-2)':diff>0?'var(--gco-red)':diff<0?'var(--gco-amber)':'var(--gco-green-dark)'} })
       const invited=eventRows.reduce((a:number,x:any)=>a+x.invited,0), attendees=eventRows.reduce((a:number,x:any)=>a+x.attendees,0), attendancePct=pct(attendees,invited)
       const projected=events.reduce((a:number,e:any)=>a+eventHours(e),0)
       const executed=events.filter((e:any)=>s.attendance.some((a:any)=>a.eventId===e.id)||e.estado==='cerrado'||e.cierre).reduce((a:number,e:any)=>a+eventHours(e),0)
@@ -462,13 +545,39 @@ export class PromoterCapacityDashboardComponent {
     const hovered=months.find((m:any)=>m.month===this.hoveredMonth()) || null
     const annualProjected=months.reduce((a:number,m:any)=>a+m.projected,0), annualExecuted=months.reduce((a:number,m:any)=>a+m.executed,0)
     const allInvited=months.reduce((a:number,m:any)=>a+m.invited,0), allAttendees=months.reduce((a:number,m:any)=>a+m.attendees,0)
+    const complianceData=s.enrollments.flatMap((en:any)=>{
+      const ev:any=s.events.find((x:any)=>x.id===en.eventId); const person:any=USERS[en.userId];
+      if(!ev || !(ev.area===area || ev.areaPromotora===area || (ev.model as any)?.areasPromotoras?.includes?.(area)) || Number((ev.fecha||`${year}`).slice(0,4))!==year) return [];
+      const eventMonth=(ev.fecha?.slice(5,7)||PERIOD_MONTH[(ev.periodo||'').split(' ')[0]]||'');
+      const projected=eventHours(ev);
+      const personAttendance=s.attendance.filter((a:any)=>a.eventId===ev.id&&a.userId===en.userId&&['asistio','Asistió','parcial','confirmada','confirmado'].includes(a.estado));
+      const consumed=personAttendance.reduce((n:number,a:any)=>n+(Number(a.minutosAsistidos||0)>0?Number(a.minutosAsistidos)/60:Number(a.horasEjecutadas||0)>0?Number(a.horasEjecutadas):projected),0);
+      return [{eventId:ev.id,eventMonth,person:person?.nombre||en.userId,vp:person?.vp||'Sin VP',area:person?.area||'Sin área',role:person?.cargo||'Sin cargo',program:String((ev.model as any)?.programa||ev.nombre),eventName:ev.nombre,eventDate:String(ev.fecha||ev.periodo||'Por definir'),projected,consumed:Math.min(projected,consumed),compliancePct:pct(Math.min(projected,consumed),projected),attended:personAttendance.length>0}];
+    });
+    const compliancePeople=Array.from(new Set(complianceData.map((x:any)=>x.person))).sort(); const complianceAreas=Array.from(new Set(complianceData.map((x:any)=>x.area))).sort(); const complianceRoles=Array.from(new Set(complianceData.map((x:any)=>x.role))).sort(); const compliancePrograms=Array.from(new Set(complianceData.map((x:any)=>x.program))).sort();
+    const complianceRows=complianceData.filter((x:any)=>x.eventMonth===this.selectedMonth()&&(this.selectedComplianceEvent()==='todos'||x.eventId===this.selectedComplianceEvent())&&(this.compliancePerson()==='todas'||x.person===this.compliancePerson())&&(this.complianceOrgArea()==='todas'||x.area===this.complianceOrgArea())&&(this.complianceRole()==='todos'||x.role===this.complianceRole())&&(this.complianceProgram()==='todos'||x.program===this.complianceProgram()));
+    const selectedComplianceEventName=this.selectedComplianceEvent()==='todos'?'':(ownEvents.find((e:any)=>e.id===this.selectedComplianceEvent())?.nombre||'');
+    const rankingVps=Array.from(new Set(complianceData.map((x:any)=>x.vp))).sort();
+    const rankingAreas=Array.from(new Set(complianceData.map((x:any)=>x.area))).sort();
+    const rankingRoles=Array.from(new Set(complianceData.map((x:any)=>x.role))).sort();
+    const rankingPeople=Array.from(new Set(complianceData.map((x:any)=>x.person))).sort();
+    const rankingBase=complianceData.filter((x:any)=>x.eventMonth===this.selectedMonth()&&(this.selectedComplianceEvent()==='todos'||x.eventId===this.selectedComplianceEvent())&&(this.rankingVp()==='todas'||x.vp===this.rankingVp())&&(this.rankingArea()==='todas'||x.area===this.rankingArea())&&(this.rankingRole()==='todos'||x.role===this.rankingRole())&&(this.rankingPerson()==='todas'||x.person===this.rankingPerson()));
+    const rankingMap=rankingBase.reduce((acc:any,x:any)=>{const current=acc[x.person]||{person:x.person,vp:x.vp,area:x.area,role:x.role,invited:0,attended:0};current.invited+=1;if(x.attended)current.attended+=1;acc[x.person]=current;return acc;},{});
+    const rankingRows=Object.values(rankingMap) as any[];
+    const maxInvited=Math.max(1,...rankingRows.map((x:any)=>x.invited));
+    const maxAttended=Math.max(1,...rankingRows.map((x:any)=>x.attended));
+    const topInvited=rankingRows.filter((x:any)=>x.invited>0).sort((a:any,b:any)=>b.invited-a.invited||a.person.localeCompare(b.person)).map((x:any)=>({...x,invitedWidth:x.invited/maxInvited*100}));
+    const topAttended=rankingRows.filter((x:any)=>x.attended>0).sort((a:any,b:any)=>b.attended-a.attended||a.person.localeCompare(b.person)).map((x:any)=>({...x,attendedWidth:x.attended/maxAttended*100}));
+    const visibleComplianceRows=this.showAllCompliance()?complianceRows:complianceRows.slice(0,8);
+    const visibleTopInvited=this.showAllInvited()?topInvited:topInvited.slice(0,5);
+    const visibleTopAttended=this.showAllAttended()?topAttended:topAttended.slice(0,5);
     const capacityKpis=[
       {icon:'target',l:'Objetivo anual',v:`${annualGoal.toFixed(1)} h`,h:'Meta anual definida para el área promotora'},
       {icon:'clock-3',l:'Horas ejecutadas año',v:`${annualExecuted.toFixed(1)} h`,h:`${pct(annualExecuted,annualProjected)}% de las horas programadas`},
       {icon:'calendar-days',l:'Proyectadas este mes',v:`${selected.projected.toFixed(1)} h`,h:`${pct(selected.projected,monthlyGoal)}% de la meta mensual de ${monthlyGoal.toFixed(1)} h`},
       {icon:'circle-check-big',l:'Consumidas a la fecha',v:`${selected.executed.toFixed(1)} h`,h:`${pct(selected.executed,selected.projected)}% de las horas proyectadas del mes`},
     ]
-    return {area,user,capacityKpis,months,selected,hovered,chartPoints,invitedPoints,attendeePoints,sub:`Análisis de capacidad, convocatoria, asistencia y cupos de los eventos creados por ${area}.`}
+    return {area,user,capacityKpis,months,selected,hovered,chartPoints,invitedPoints,attendeePoints,complianceRows,visibleComplianceRows,compliancePeople,complianceAreas,complianceRoles,compliancePrograms,selectedComplianceEventName,complianceData,rankingVps,rankingAreas,rankingRoles,rankingPeople,topInvited,topAttended,visibleTopInvited,visibleTopAttended,sub:`Análisis de capacidad, convocatoria, asistencia y cupos de los eventos creados por ${area}.`}
   })
 }
 
