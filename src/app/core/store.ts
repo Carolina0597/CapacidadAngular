@@ -190,6 +190,16 @@ export class GcoStore {
     })
     return event
   }
+  updateEventPiece(id: string, actor: string, piezaEvento: any | null) {
+    const ev = this.s.events.find((e) => e.id === id); if (!ev) return
+    const model = { ...(ev.model || {}), piezaEvento, requierePieza: !!piezaEvento, piezaEstado: piezaEvento ? 'Lista' : 'Pendiente' }
+    this.commit({
+      ...this.s,
+      events: this.s.events.map((e) => e.id === id ? { ...e, model, updatedAt: nowISO(), traza: [...e.traza, { actor, ts: nowISO(), from: e.estado, to: e.estado, comentario: piezaEvento ? 'Pieza gráfica cargada desde Mis eventos' : 'Pieza gráfica eliminada desde Mis eventos' }] } : e),
+      audit: audit(this.s, { actor, action: piezaEvento ? 'event.piece_upload' : 'event.piece_remove', entity: 'event', entityId: id, after: piezaEvento?.nombre || 'sin pieza' }),
+    })
+  }
+
   decideEvent(id: string, to: EventStatus, actor: string, opts?: { comentario?: string; review?: Partial<EventReview>; prioridad?: GcoEvent['prioridad'] }) {
     const ev = this.s.events.find((e) => e.id === id); if (!ev) return
     const review: EventReview | undefined = opts?.review ? { ...(ev.review || {}), ...opts.review, revisor: USERS[actor]?.nombre || actor, decidedAt: nowISO(), decision: to } : ev.review
@@ -285,10 +295,11 @@ export class GcoStore {
     const approvedCount = next.filter((x) => x.eventId === en.eventId && x.estadoCupo === 'aprobado').length
     this.commit({ ...this.s, enrollments: next, events: this.s.events.map((x) => (x.id === en.eventId ? { ...x, aprobados: approvedCount } : x)), audit: audit(this.s, { actor, action: `seat.${estadoCupo}`, entity: 'enrollment', entityId: enrollmentId, after: estadoCupo, comment: motivo }), notifications: notif(this.s, { kind: 'informativa', destinatarioRol: Role.Colaborador, titulo: estadoCupo === 'aprobado' ? 'Cupo aprobado' : 'Cupo no asignado', descripcion: `Actualización de cupo para “${ev.nombre}”.`, requiereAccion: false, rel: ev.id }) })
   }
-  recordAttendance(eventId: string, userId: string, estado: Attendance['estado'], actor: string, minutos = 0) {
+  recordAttendance(eventId: string, userId: string, estado: Attendance['estado'], actor: string, minutos = 0, sessionId?: string) {
     const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return
-    const att: Attendance = { id: uid('ASI'), eventId, sessionId: ev.sesiones[0]?.nombre || '', userId, estado, minutosAsistidos: minutos, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor }
-    this.commit({ ...this.s, attendance: [att, ...this.s.attendance.filter((x) => !(x.eventId === eventId && x.userId === userId))], enrollments: this.s.enrollments.map((x) => (x.eventId === eventId && x.userId === userId ? { ...x, estadoAsistencia: estado } : x)), events: this.s.events.map((x) => (x.id === eventId ? { ...x, estado: 'pendiente_cierre' } : x)), audit: audit(this.s, { actor, action: 'attendance.record', entity: 'event', entityId: eventId, after: estado }) })
+    const key = sessionId || ev.sesiones[0]?.id || ev.sesiones[0]?.nombre || 'principal'
+    const att: Attendance = { id: uid('ASI'), eventId, sessionId: key, userId, estado, minutosAsistidos: minutos, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor }
+    this.commit({ ...this.s, attendance: [att, ...this.s.attendance.filter((x) => !(x.eventId === eventId && x.userId === userId && x.sessionId === key))], enrollments: this.s.enrollments.map((x) => (x.eventId === eventId && x.userId === userId ? { ...x, estadoAsistencia: estado } : x)), events: this.s.events.map((x) => (x.id === eventId ? { ...x, estado: 'pendiente_cierre' } : x)), audit: audit(this.s, { actor, action: 'attendance.record', entity: 'event', entityId: eventId, after: estado }) })
   }
 
   registerEventClosure(eventId: string, actor: string, resultado: EventClosureResult, comment?: string) {
@@ -318,45 +329,52 @@ export class GcoStore {
     const exists = this.s.capacityPolicies.some((x) => x.ano === ano)
     this.commit({ ...this.s, capacityPolicies: exists ? this.s.capacityPolicies.map((x) => x.ano === ano ? item : x) : [item, ...this.s.capacityPolicies], capacityStandards: this.s.capacityStandards.map((x) => ({ ...x, horasAnuales: horas, horasMensuales: Math.round((horas / 12) * 10) / 10 })), audit: audit(this.s, { actor, action: 'capacity.collaborator.update', entity: 'capacity_policy', entityId: String(ano), after: `${horas} h/año` }) })
   }
-  isAttendanceConfirmationOpen(eventId: string) {
+  isAttendanceConfirmationOpen(eventId: string, sessionId?: string) {
     const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
-    const configured = ev.confirmacionAsistenciaHabilitada ?? !!(ev.model as any)?.confirmacionAsistenciaHabilitada
+    const sessionKey = sessionId || ''
+    const sessionConfig = ((ev.model as any)?.confirmacionSesiones || {}) as Record<string, boolean>
+    const globalConfigured = ev.confirmacionAsistenciaHabilitada ?? !!(ev.model as any)?.confirmacionAsistenciaHabilitada
+    const configured = sessionKey && Object.prototype.hasOwnProperty.call(sessionConfig, sessionKey) ? !!sessionConfig[sessionKey] : globalConfigured
     if (!configured) return false
     if ((ev.model as any)?.demoConfirmacionSiempreActiva === true) return true
-    const sessions = ev.sesiones || []
+    const sessions = sessionId ? (ev.sesiones || []).filter((x:any) => (x.id || x.nombre) === sessionId) : (ev.sesiones || [])
     const last = sessions.length ? [...sessions].sort((a:any,b:any) => `${a.fecha}${a.fin || a.horaFin || ''}`.localeCompare(`${b.fecha}${b.fin || b.horaFin || ''}`)).at(-1) as any : null
     const date = last?.fecha || ev.fecha
     const end = last?.fin || last?.horaFin || (ev.model as any)?.horaFin || '23:59'
     if (!date) return configured
     return new Date(`${date}T${end}:00`).getTime() > Date.now()
   }
-  setAttendanceConfirmation(eventId: string, enabled: boolean, actor: string) {
+  setAttendanceConfirmation(eventId: string, enabled: boolean, actor: string, sessionId?: string) {
     const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
-    if (enabled && !this.isAttendanceConfirmationOpen(eventId) && (ev.confirmacionAsistenciaHabilitada ?? !!(ev.model as any)?.confirmacionAsistenciaHabilitada)) return false
-    this.commit({ ...this.s, events: this.s.events.map((x) => x.id === eventId ? { ...x, confirmacionAsistenciaHabilitada: enabled, model: { ...(x.model || {}), confirmacionAsistenciaHabilitada: enabled }, updatedAt: nowISO() } : x), audit: audit(this.s, { actor, action: enabled ? 'attendance.confirmation.enable' : 'attendance.confirmation.disable', entity: 'event', entityId: eventId, after: enabled ? 'habilitada' : 'deshabilitada' }) })
+    const key = sessionId || ''
+    const currentSessionConfig = ((ev.model as any)?.confirmacionSesiones || {}) as Record<string, boolean>
+    const nextSessionConfig = key ? { ...currentSessionConfig, [key]: enabled } : currentSessionConfig
+    this.commit({ ...this.s, events: this.s.events.map((x) => x.id === eventId ? { ...x, confirmacionAsistenciaHabilitada: key ? x.confirmacionAsistenciaHabilitada : enabled, model: { ...(x.model || {}), confirmacionAsistenciaHabilitada: key ? (x.model as any)?.confirmacionAsistenciaHabilitada : enabled, confirmacionSesiones: nextSessionConfig }, updatedAt: nowISO() } : x), audit: audit(this.s, { actor, action: enabled ? 'attendance.confirmation.enable' : 'attendance.confirmation.disable', entity: 'event', entityId: eventId, after: `${enabled ? 'habilitada' : 'deshabilitada'}${key ? ` · sesión ${key}` : ''}` }) })
     return true
   }
-  confirmOwnAttendance(eventId: string, userId: string, actor: string) {
+  confirmOwnAttendance(eventId: string, userId: string, actor: string, sessionId?: string) {
     const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
-    if (!this.isAttendanceConfirmationOpen(eventId)) return false
-    const existing = this.s.attendance.find((x) => x.eventId === eventId && x.userId === userId)
-    const att: Attendance = existing ? { ...existing, estado: 'asistio', confirmadaPorParticipante: true, fechaRegistro: nowISO(), registradoPor: actor } : { id: uid('ASI'), eventId, sessionId: ev.sesiones[0]?.nombre || 'principal', userId, estado: 'asistio', minutosAsistidos: 0, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor, confirmadaPorParticipante: true }
-    this.commit({ ...this.s, attendance: [att, ...this.s.attendance.filter((x) => !(x.eventId === eventId && x.userId === userId))], enrollments: this.s.enrollments.map((x) => x.eventId === eventId && x.userId === userId ? { ...x, estadoAsistencia: 'asistio' } : x), audit: audit(this.s, { actor, action: 'attendance.self_confirm', entity: 'event', entityId: eventId, after: 'confirmada' }) })
+    const key = sessionId || ev.sesiones[0]?.id || ev.sesiones[0]?.nombre || 'principal'
+    if (!this.isAttendanceConfirmationOpen(eventId, key)) return false
+    const existing = this.s.attendance.find((x) => x.eventId === eventId && x.userId === userId && x.sessionId === key)
+    const att: Attendance = existing ? { ...existing, estado: 'asistio', confirmadaPorParticipante: true, fechaRegistro: nowISO(), registradoPor: actor } : { id: uid('ASI'), eventId, sessionId: key, userId, estado: 'asistio', minutosAsistidos: 0, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor, confirmadaPorParticipante: true }
+    this.commit({ ...this.s, attendance: [att, ...this.s.attendance.filter((x) => !(x.eventId === eventId && x.userId === userId && x.sessionId === key))], enrollments: this.s.enrollments.map((x) => x.eventId === eventId && x.userId === userId ? { ...x, estadoAsistencia: 'asistio' } : x), audit: audit(this.s, { actor, action: 'attendance.self_confirm', entity: 'event', entityId: eventId, after: 'confirmada' }) })
     return true
   }
-  finalizeAttendanceConfirmation(eventId: string, actor: string) {
+  finalizeAttendanceConfirmation(eventId: string, actor: string, sessionId?: string) {
     const ev = this.s.events.find((x) => x.id === eventId); if (!ev) return false
-    const participants = this.s.enrollments.filter((x) => x.eventId === eventId && x.estadoInscripcion !== 'cancelado' && x.estadoCupo !== 'rechazado')
+    const key = sessionId || ev.sesiones[0]?.id || ev.sesiones[0]?.nombre || 'principal'
+    const participants = this.s.enrollments.filter((x) => x.eventId === eventId && x.estadoInscripcion !== 'cancelado' && x.estadoCupo !== 'rechazado' && (!x.sessionIds?.length || x.sessionIds.includes(key)))
     let attendance = [...this.s.attendance]
     let enrollments = [...this.s.enrollments]
     for (const en of participants) {
-      if (!attendance.some((a) => a.eventId === eventId && a.userId === en.userId && a.estado === 'asistio')) {
-        const att: Attendance = { id: uid('ASI'), eventId, sessionId: ev.sesiones[0]?.nombre || 'principal', userId: en.userId, estado: 'no_asistio', minutosAsistidos: 0, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor }
-        attendance = [att, ...attendance.filter((a) => !(a.eventId === eventId && a.userId === en.userId))]
+      if (!attendance.some((a) => a.eventId === eventId && a.userId === en.userId && a.sessionId === key && a.estado === 'asistio')) {
+        const att: Attendance = { id: uid('ASI'), eventId, sessionId: key, userId: en.userId, estado: 'no_asistio', minutosAsistidos: 0, fuente: 'manual', fechaRegistro: nowISO(), registradoPor: actor }
+        attendance = [att, ...attendance.filter((a) => !(a.eventId === eventId && a.userId === en.userId && a.sessionId === key))]
         enrollments = enrollments.map((x) => x.id === en.id ? { ...x, estadoAsistencia: 'no_asistio' } : x)
       }
     }
-    this.commit({ ...this.s, attendance, enrollments, events: this.s.events.map((x) => x.id === eventId ? { ...x, confirmacionAsistenciaHabilitada: false, model: { ...(x.model || {}), confirmacionAsistenciaHabilitada: false }, estado: 'pendiente_cierre', updatedAt: nowISO() } : x), audit: audit(this.s, { actor, action: 'attendance.confirmation.close', entity: 'event', entityId: eventId, after: 'deshabilitada', comment: 'Pendientes registrados como no asistentes.' }) })
+    this.commit({ ...this.s, attendance, enrollments, events: this.s.events.map((x) => x.id === eventId ? { ...x, model: { ...(x.model || {}), confirmacionSesiones: { ...(((x.model as any)?.confirmacionSesiones || {}) as Record<string, boolean>), [key]: false } }, estado: 'pendiente_cierre', updatedAt: nowISO() } : x), audit: audit(this.s, { actor, action: 'attendance.confirmation.close', entity: 'event', entityId: eventId, after: 'deshabilitada', comment: 'Pendientes registrados como no asistentes.' }) })
     return true
   }
 

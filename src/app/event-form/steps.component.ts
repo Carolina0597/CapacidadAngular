@@ -414,7 +414,7 @@ export class EfScheduleComponent {
       <ef-field *ngIf="m.apoyoForPlus" label="Describe el apoyo requerido"><ef-textarea [value]="m.tipoApoyo" (valueChange)="patch.emit({ tipoApoyo: $event })" /></ef-field>
 
       <ef-group-title>Foto o pieza para la inscripción del evento</ef-group-title>
-      <ef-field hint="Corresponde a la pieza promocional del evento, no a una foto del speaker.">
+      <ef-field hint="No es obligatoria para guardar el borrador. Debe adjuntarse antes de publicar el evento para consulta o inscripción de los colaboradores.">
         <input type="file" accept=".png,.jpg,.jpeg,.pdf" class="w-full text-sm" (change)="onPieza($event)" />
         <div *ngIf="m.piezaEvento" class="mt-2 rounded-lg p-2 text-xs flex justify-between" style="background:var(--gco-green-soft)"><span>{{ m.piezaEvento.nombre }} · {{ (m.piezaEvento.tamano / 1024).toFixed(0) }} KB</span><button type="button" (click)="patch.emit({ piezaEvento: null, requierePieza: false })">Eliminar</button></div>
       </ef-field>
